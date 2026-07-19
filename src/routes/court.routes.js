@@ -1,0 +1,12 @@
+import express from 'express';
+import { registerCourt, listCourts} from '../controllers/court.controller.js';
+import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
+
+const router = express.Router();
+
+//οι διαδρομές είναι με βάση το '/courts' στο index.js
+//πληρες url: POST/courts/register, GET/courts/list
+router.post('/register',requireAuth ,requireRole('OWNER'), registerCourt);
+router.get('/list', listCourts);
+
+export default router;
