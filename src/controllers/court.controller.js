@@ -1,4 +1,4 @@
-import { createCourt, getAllCourts} from '../services/court.service.js';
+import { createCourt, getAllCourts, getCourtsByOwner} from '../services/court.service.js';
 
 // POST /courts/register..δημιουργία γηπέδου
 async function registerCourt(req, res) {
@@ -35,4 +35,19 @@ async function listCourts(req, res) {
     }
 }
 
-export { registerCourt, listCourts };
+//Χειριζεται GET/courts/my-courts επιστρέφει μόνο τα γήπεδα του συνδεδεμένου owner
+async function listMyCourts(req, res) {
+    try {
+        const ownerId = req.user.userId; //απο JWT token
+        const courts = await getCourtsByOwner( ownerId);
+        res.status(200).json (courts);
+    } catch (err) {
+        console.error(err);
+        const status = err && err.statusCode ? err.statusCode : 500;
+        const msg = err && err.message ? err.message : 'Σφαλμα στην ανάκηση γηπέδων σου!.';
+        res.status(status).json({ message: msg});
+    }
+    
+}
+
+export { registerCourt, listCourts, listMyCourts };

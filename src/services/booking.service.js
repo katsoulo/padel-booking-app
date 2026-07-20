@@ -45,4 +45,54 @@ async function getAllBookings() {
     return bookings;
 }
 
-export { createBooking, getAllBookings };
+
+//Επιστρεφι τις κρατήσεις στα γήπεδα ενός συγκεκριμένου ιδιοκτήτη
+async function getBookingByOwner(ownerId) {
+    const bookings = await prisma.booking.findMany({
+        where: {
+            court: {
+                ownerId: ownerId, //βρίσκουμε κρατήσεις στα γήπεδα μεσω του ownerId
+            },
+        },
+        include: {
+            court: true,
+            player: {
+                select: { id:true, fullName: true,email: true},
+            },
+        },
+    });;
+    return bookings;
+}
+
+//Ακυρώνει μια κρατηση σε γήπεδο του συγκεκριμένου owner
+async function cancelBooking(bookingId, ownerId) {
+    //βρίσκουμε την κράτηση, μαζί με το γήπεδο
+    const booking = await prisma.booking.findUnique({
+        where:{ id: bookingId},
+        include: { court: true},
+    });
+
+    if (!booking) {
+        const error = new Error ('Η κρατησ δεν βρέθηκε!');
+        error.status = 404; //not found
+        throw error;
+    }
+
+    //Ελεγχος πως το γήπεδο αυτής της κράτησης ανήκει στον συνδεδεμένο owner
+    if (booking.court.ownerId !== ownerId) {
+        const error = new Error('Δεν εχεις δικαιωμα να ακυρώσεις αυτή τη κράτηση!');
+        error.status = 403; // Forbidden
+        throw error;        
+    }
+
+    const updatedBooking = await prisma.booking.update ({
+        where: { id: bookingId },
+        data: { status: 'CANCELLED'},
+    });
+
+    return updatedBooking;
+}
+
+
+
+export { createBooking, getAllBookings, getBookingByOwner,cancelBooking };

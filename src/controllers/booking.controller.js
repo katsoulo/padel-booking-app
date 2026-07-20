@@ -1,4 +1,4 @@
-import { createBooking, getAllBookings } from '../services/booking.service.js';
+import { createBooking, getAllBookings, getBookingByOwner, cancelBooking } from '../services/booking.service.js';
 
 //Χειριζεται POST /bookings/register..Δημιουργια νεας κρατησης
 
@@ -35,4 +35,36 @@ async function listBookings(req, res) {
     }
 }
 
-export { registerBooking, listBookings };
+//Χειριζεται GET/bookings/my-court-bookings επιστρέφει τις κρατήσεις μόνο στα γήπεδα του owner
+async function listMyCourtBookings(req, res) {
+    try {
+        const ownerId = req.user.userId;  //απο JWT token
+        const bookings = await getBookingByOwner(ownerId);
+        res.status(200).json(bookings);
+    } catch (err) {
+        console.error(err);
+        const status = err && err.status ? err.status : 500;
+        const msg = err && err.message ? err.message : 'Σφαλμα στην ανάκτησ κρατήσεων.';
+        res.status(status).json({ message: msg});
+    }
+}
+
+//Χειριζεται PATCH/bookings/:id/cancel ακυρώνει μια κράτηση 
+async function cancelBookingHandler(req, res) {
+    try {
+        const bookingId = parseInt(req.params.id); //το id ερχεται σαν string και το μετατρεπουμε σε αριθμο
+        const ownerId = req.user.userId; //απο JWT token
+
+        const updateBooking = await cancelBooking(bookingId, ownerId);
+        res.status(200).json(updateBooking);
+    } catch (err) {
+        console.error(err);
+        const status = err && err.status ? err.status : 500;
+        const msg = err && err.message ? err.message :'Σφαλμα στην ακύρωση της κράτησης!';
+        res.status(status).json({message: msg}); 
+    }
+    
+}
+
+
+export { registerBooking, listBookings, listMyCourtBookings, cancelBookingHandler };

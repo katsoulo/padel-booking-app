@@ -1,6 +1,6 @@
 import express from "express";
-import {registerBooking, listBookings} from "../controllers/booking.controller.js";
-import { requireAuth } from "../middleware/auth.middleware.js";
+import {registerBooking, listBookings, listMyCourtBookings, cancelBookingHandler} from "../controllers/booking.controller.js";
+import { requireAuth, requireRole } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
 
@@ -8,5 +8,7 @@ const router = express.Router();
 //πληρες url: POST/bookings/register, GET/bookings/list
 router.post('/register',requireAuth ,registerBooking);
 router.get('/list', listBookings);
+router.get('/my-court-bookings', requireAuth, requireRole('OWNER'), listMyCourtBookings);
+router.patch('/:id/cancel', requireAuth, requireRole('OWNER'), cancelBookingHandler);
 
 export default router;

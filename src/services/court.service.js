@@ -19,4 +19,14 @@ async function getAllCourts() {
     return courts;
 }  
 
-export { createCourt, getAllCourts };
+//Επιστροφη γηπέδων μονο ενος συγκεκριμενου ιδιοκτήτη
+async function getCourtsByOwner(ownerId) {
+    const courts = await prisma.court.findMany({
+        where: { ownerId},
+    });
+    return courts;
+    
+}
+
+
+export { createCourt, getAllCourts, getCourtsByOwner };
