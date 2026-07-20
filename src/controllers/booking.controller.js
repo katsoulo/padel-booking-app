@@ -1,4 +1,4 @@
-import { createBooking, getAllBookings, getBookingByOwner, cancelBooking } from '../services/booking.service.js';
+import { createBooking, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer } from '../services/booking.service.js';
 
 //Χειριζεται POST /bookings/register..Δημιουργια νεας κρατησης
 
@@ -66,5 +66,21 @@ async function cancelBookingHandler(req, res) {
     
 }
 
+//Χειριζεται PATCH/bookings/:id/cancel-my-booking ο player ακυρώνει τη δική του κράτηση
+async function cancelMyBookingHandler(req, res) {
+    try {
+        const bookingId = parseInt(req.params.id);
+        const playerId = req.user.userId;
 
-export { registerBooking, listBookings, listMyCourtBookings, cancelBookingHandler };
+        const updatedBooking = await cancelBookingAsPlayer (bookingId, playerId);
+        res.status(200).json(updatedBooking);
+    } catch(err) {
+        console.error(err);
+        const status = err && err.status ? err.status : 500;
+        const msg = err && err.message ? err.message : 'Σφαλμα στην ακύρωση της κράτησης';
+        res.status(status).json ({ message: msg});
+    }
+    
+}
+
+export { registerBooking, listBookings, listMyCourtBookings, cancelBookingHandler, cancelMyBookingHandler };

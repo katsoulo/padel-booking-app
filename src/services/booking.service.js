@@ -93,6 +93,31 @@ async function cancelBooking(bookingId, ownerId) {
     return updatedBooking;
 }
 
+async function cancelBookingAsPlayer(bookingId, playerId) {
+    const booking = await prisma.booking.findUnique({
+        where: { id: bookingId},
+    });
+
+    if (!booking) {
+        const error = new Error('Η κράτηση δεν βρεθηκε!');
+        error.status = 404;
+        throw error;
+    }
+
+    if (booking.playerId !== playerId) {
+        const error = new Error('Δεν εχεις δικαίωμα πρόσβασσης σε αύτη τη κράτηση!');
+        error.status = 403;
+        throw error;
+    }
+    
+    const updatedBooking = await prisma.booking.update({
+        where: { id: bookingId},
+        data: { status: 'CANCELLED'},
+    });
+
+    return updatedBooking;
+}
 
 
-export { createBooking, getAllBookings, getBookingByOwner,cancelBooking };
+
+export { createBooking, getAllBookings, getBookingByOwner,cancelBooking, cancelBookingAsPlayer };

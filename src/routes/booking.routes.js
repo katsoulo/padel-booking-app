@@ -1,5 +1,5 @@
 import express from "express";
-import {registerBooking, listBookings, listMyCourtBookings, cancelBookingHandler} from "../controllers/booking.controller.js";
+import {registerBooking, listBookings, listMyCourtBookings, cancelBookingHandler, cancelMyBookingHandler} from "../controllers/booking.controller.js";
 import { requireAuth, requireRole } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
@@ -10,5 +10,6 @@ router.post('/register',requireAuth ,registerBooking);
 router.get('/list', listBookings);
 router.get('/my-court-bookings', requireAuth, requireRole('OWNER'), listMyCourtBookings);
 router.patch('/:id/cancel', requireAuth, requireRole('OWNER'), cancelBookingHandler);
+router.patch('/:id/cancel-my-booking', requireAuth, cancelMyBookingHandler);
 
 export default router;
