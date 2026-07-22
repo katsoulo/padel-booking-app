@@ -17,4 +17,27 @@ async function getAllUsers() {
     return users;
 }
 
-  export { getAllUsers };
+//Επιστρέφει το ιστορικό ενός παίκτη
+async function getMatchesByUser(userId) {
+    const matchParticipation = await prisma.matchParticipants.findMany ({
+        where: { userId },
+        include: {
+            match: {
+                include: {
+                    participants: {
+                        include: {
+                            user: {
+                                select: { id:true, fullName: true, rating: true},
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    });
+    return matchParticipation;
+}
+
+
+
+  export { getAllUsers, getMatchesByUser };
