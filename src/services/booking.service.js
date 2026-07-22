@@ -1,4 +1,5 @@
 import prisma from '../config/prisma.js';
+import { createNotification } from './notification.service.js';
 
 //Δημιουργεί κράτηση για ενα γήπεδο από ένα παίκτη
 async function createBooking({ courtId, playerId, startTime, endTime }) {
@@ -93,9 +94,11 @@ async function cancelBooking(bookingId, ownerId) {
     return updatedBooking;
 }
 
+//Ακυρωση κράτησης απο παίκτη
 async function cancelBookingAsPlayer(bookingId, playerId) {
     const booking = await prisma.booking.findUnique({
         where: { id: bookingId},
+        include: { court: true},
     });
 
     if (!booking) {
@@ -114,6 +117,10 @@ async function cancelBookingAsPlayer(bookingId, playerId) {
         where: { id: bookingId},
         data: { status: 'CANCELLED'},
     });
+
+    //Ειδοποίηση ΟWNER πως ακυρώθηκε η κρατηση(notification)
+    const message = `Η κράτηση στο γήπεδο "${booking.court.name}" (${booking.startTime.toLocaleString('el-GR')}) ακυρώθηκε από τον παίκτη.`;
+    await createNotification(booking.court.ownerId, message);
 
     return updatedBooking;
 }
