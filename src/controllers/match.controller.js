@@ -1,4 +1,4 @@
-import { createMatch } from '../services/match.service.js';
+import { createMatch, requestMatch } from '../services/match.service.js';
 
 //Χειριζεται POST /matches/register,καταγράφει νεο ματς και ενημερώνει ratings
 async function registerMatch(req, res) {
@@ -28,4 +28,28 @@ async function registerMatch(req, res) {
     }
 }
 
-export { registerMatch };
+//Χειρίζετα Post/macthes/request o παικτης ζητα να του βρούμε αντίπαλο
+async function requestMatchHandler(req, res) {
+    try {
+        const playerId = req.user.userId;
+        const { courtId, requestedTime } = req.body;
+
+        if(!courtId || !requestedTime ) {
+            return res.status(400).json({message: 'Λείπουν υποχρεωτικά πεδία (courtId, requestedTime).' });
+        }
+        
+        const result = await requestMatch({ playerId, courtId, requestedTime});
+        res.status(201).json(result);
+    } catch (err) {
+        console.error(err);
+        const status = err && err.status ? err.status : 500;
+        const msg = err && err.message ? err.message : 'Σφάλμα κατά την αποστολή του αιτηαματος'
+        res.status(status).json({ message: msg});
+    }
+
+}
+    
+    
+
+
+export { registerMatch, requestMatchHandler };

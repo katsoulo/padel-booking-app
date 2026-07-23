@@ -1,5 +1,6 @@
 import  prisma  from '../config/prisma.js';
 import { calculateExpectedScore, calculateNewRating } from '../utils/elo.js';
+import { createNotification } from './notification.service.js';
 
 //Υπολογισμός μέσοου Rating παικτών
 function getAverageRating(players) {
@@ -81,6 +82,30 @@ async function createMatch ({ team1PlayerIds, team2PlayerIds, team1Score, team2S
     return { match, ratingChanges: allUpdates };
 }
 
-export { createMatch };
+//ένας παίκτης στελνει αίτημα στον owner να του βρει ματσ για καποια ώρα
+async function requestMatch({playerId, courtId, requestedTime}) {
+    const court = await prisma.court.findUnique({
+        where: { id: courtId},
+    });
+
+    if(!court) {
+        const error = new Error('Το γήπεδο δεν βρέθηκε');
+        error.status = 404;
+        throw error;
+    }
+
+    const player = await prisma.user.findUnique({
+        where: { id: playerId},
+    });
+
+    const formattedTime = new Date(requestedTime).toLocaleString('el-GR');
+    const message = `Ο παίκτης ${player.fullName} ζητά αντίπαλο για ματς στο γήπεδο "${court.name}", στις ${formattedTime}.`;
+
+    await createNotification(court.ownerId, message);
+
+    return {message: 'Το αιτημα σου στάλθηκε με επιτυχία!'};
+    
+}
+export { createMatch, requestMatch };
     
 
