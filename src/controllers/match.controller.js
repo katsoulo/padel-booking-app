@@ -32,13 +32,13 @@ async function registerMatch(req, res) {
 async function requestMatchHandler(req, res) {
     try {
         const playerId = req.user.userId;
-        const { courtId, requestedTime } = req.body;
+        const { courtId, requestedTime, playersNeeded } = req.body;
 
-        if(!courtId || !requestedTime ) {
-            return res.status(400).json({message: 'Λείπουν υποχρεωτικά πεδία (courtId, requestedTime).' });
+        if(!courtId || !requestedTime || !playersNeeded ) {
+            return res.status(400).json({message: 'Λείπουν υποχρεωτικά πεδία (courtId, requestedTime, playersNeeded).' });
         }
         
-        const result = await requestMatch({ playerId, courtId, requestedTime});
+        const result = await requestMatch({ playerId, courtId, requestedTime, playersNeeded});
         res.status(201).json(result);
     } catch (err) {
         console.error(err);

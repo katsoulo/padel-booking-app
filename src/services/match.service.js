@@ -99,7 +99,7 @@ async function requestMatch({playerId, courtId, requestedTime}) {
     });
 
     const formattedTime = new Date(requestedTime).toLocaleString('el-GR');
-    const message = `Ο παίκτης ${player.fullName} ζητά αντίπαλο για ματς στο γήπεδο "${court.name}", στις ${formattedTime}.`;
+    const message = `Ο παίκτης ${player.fullName} ζητά${playersNeeded} αντίπαλο(ους) για ματς στο γήπεδο "${court.name}", στις ${formattedTime}.`;
 
     await createNotification(court.ownerId, message);
 
