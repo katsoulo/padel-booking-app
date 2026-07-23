@@ -1,4 +1,4 @@
-import { getAllUsers, getMatchesByUser } from "../services/user.service.js";
+import { getAllUsers, getMatchesByUser, getLeaderboard } from "../services/user.service.js";
 
 // Επιστροφή λίστας όλων των χρηστών, χωρίς τα password
 async function getUsers(req, res) {
@@ -23,4 +23,18 @@ async function getMyMatches(req, res) {
   } 
 }
 
-export { getUsers, getMyMatches };
+//Χειρίζετα GET/users/leaderboard επιστρεφει του παίκτες ταξξινομημενους βαση elo
+async function getLeaderboardHandler(req, res) {
+  try {
+      const leaderboard = await getLeaderboard();
+      res.status(200).json(leaderboard);
+  } catch(error) {
+      console.error(error);
+      res.status(500).json({ message: 'Σφαλμα ανάκτησης καταταξης!'});
+  }  
+}
+
+
+
+
+export { getUsers, getMyMatches, getLeaderboardHandler };

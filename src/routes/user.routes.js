@@ -1,5 +1,5 @@
 import express from 'express';
-import { getUsers,getMyMatches } from '../controllers/user.controller.js';
+import { getUsers,getMyMatches, getLeaderboardHandler } from '../controllers/user.controller.js';
 import { requireAuth } from '../middleware/auth.middleware.js';
 const router = express.Router();
 
@@ -7,5 +7,6 @@ const router = express.Router();
 //πληρες url: GET/users/, GET /users/me/matches
 router.get('/',getUsers);
 router.get('/me/matches', requireAuth, getMyMatches);
+router.get('/leaderboard', getLeaderboardHandler);
 
 export default router;

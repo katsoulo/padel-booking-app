@@ -38,6 +38,18 @@ async function getMatchesByUser(userId) {
     return matchParticipation;
 }
 
+//Πινακας με βαθμολογιες elo (φθινουσα σειρά)
+async function getLeaderboard() {
+    const players = await prisma.user.findMany({
+        where: { role: 'PLAYER'}, //μονο players,οχι owener
+        select: {
+            id:true,
+            fullName: true,
+            rating: true,
+        },
+        orderBy: { rating: 'desc' }, //μεγαλυτερο rating πρωτα
+    });
+    return players;
+}
 
-
-  export { getAllUsers, getMatchesByUser };
+  export { getAllUsers, getMatchesByUser, getLeaderboard };
