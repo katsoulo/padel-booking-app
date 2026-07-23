@@ -1,5 +1,5 @@
 import express from 'express';
-import { registerCourt, listCourts, listMyCourts} from '../controllers/court.controller.js';
+import { registerCourt, listCourts, listMyCourts, getCourtAvailabilityHandler} from '../controllers/court.controller.js';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 
 const router = express.Router();
@@ -9,5 +9,7 @@ const router = express.Router();
 router.post('/register',requireAuth ,requireRole('OWNER'), registerCourt);
 router.get('/list', listCourts);
 router.get('/my-courts', requireAuth, requireRole( 'OWNER' ), listMyCourts);
+router.get('/:id/availability', getCourtAvailabilityHandler);
+
 
 export default router;

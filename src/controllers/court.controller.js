@@ -1,4 +1,4 @@
-import { createCourt, getAllCourts, getCourtsByOwner} from '../services/court.service.js';
+import { createCourt, getAllCourts, getCourtsByOwner, getCourtAvailability} from '../services/court.service.js';
 
 // POST /courts/register..δημιουργία γηπέδου
 async function registerCourt(req, res) {
@@ -50,4 +50,23 @@ async function listMyCourts(req, res) {
     
 }
 
-export { registerCourt, listCourts, listMyCourts };
+//Χειριζεται GET/courts/:id/availability?date=YYYY-MM-DD
+async function getCourtAvailabilityHandler(req, res) {
+    try {
+        const courtId = parseInt(req.params.id)
+        const { date } = req.query // date=2026-09-09 ερχχεται απο req.query
+        
+        if (!date) {
+            return res.status(400).json({message:' Το πεδίο date είναι υποχρεωτικό!'});
+        }
+
+        const bookedSlots = await getCourtAvailability ( courtId, date);
+        res.status(200).json({ courtId, date, bookedSlots});
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({message: 'Σφαλαμα ανακτησης διαθεσιμότητας'}); 
+    }
+    
+}
+
+export { registerCourt, listCourts, listMyCourts,getCourtAvailabilityHandler };
