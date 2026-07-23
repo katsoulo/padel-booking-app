@@ -29,7 +29,14 @@ async function createBooking({ courtId, playerId, startTime, endTime }) {
             startTime: new Date(startTime),
             endTime: new Date(endTime),
         },
+
+        include: { court: true}, //για notification κρατησης
     });
+
+    //notiification owner για κράτηση γηπέδου
+    const message = `Νέα κράτηση στο γήπεδο "${booking.court.name}" (${booking.startTime.toLocaleString('el-GR')}).`;
+    await createNotification(booking.court.ownerId, message);
+
     return booking;
 }
 
