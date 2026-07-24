@@ -51,6 +51,57 @@ async function getCourtAvailability(courtId, date) {
     
 }
 
+//Update σε γήπεδδο μονο απο OWNER
+async function updateCourt(courtId, ownerId, updates) {
+    const court = await prisma.court.findUnique({
+        where: { id: courtId},
+    });
+
+    if(!court) {
+        const error = new Error('Το γηπεδο δεν βρέθηκε');
+        error.status = 404;
+        throw error;
+    }
+
+    if (court.ownerId !== ownerId) {
+        const error = new Error('Δεν έχεις δικαίωμα επεξεργασίας αυτού του γηπεδου');
+        error.status = 403;
+        throw error;
+    }
+
+    const updatedCourt = await prisma.court.update({
+        where: { id: courtId},
+        data: updates,  //πχ {name: 'νεο ονομα', pricePreHour:20 }
+    });
+
+    return updatedCourt;
+}
+
+//Διαγραφη γηπεδου μονο από OWNER
+async function deleteCourt( courtId, ownerId) {
+    const court = await prisma.court.findUnique({
+        where: { id: courtId},
+    });
+
+    if(!court) {
+        const error = new Error('Το γηπεδο δεν βρέθηκε');
+        error.status = 404;
+        throw error;
+    }
+
+    if (court.ownerId !== ownerId) {
+        const error = new Error('Δεν έχεις δικαίωμα διαγραφής αυτού του γηπεδου');
+        error.status = 403;
+        throw error;
+    }
+    
+    await prisma.court.delete ({
+        where: {id: courtId},
+    });
+
+    return { message: 'Το γήπεδο διαγράφηκε!' };
+}
 
 
-export { createCourt, getAllCourts, getCourtsByOwner, getCourtAvailability };
+
+export { createCourt, getAllCourts, getCourtsByOwner, getCourtAvailability, updateCourt, deleteCourt };

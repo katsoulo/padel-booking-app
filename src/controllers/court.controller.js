@@ -1,4 +1,4 @@
-import { createCourt, getAllCourts, getCourtsByOwner, getCourtAvailability} from '../services/court.service.js';
+import { createCourt, getAllCourts, getCourtsByOwner, getCourtAvailability, updateCourt, deleteCourt} from '../services/court.service.js';
 
 // POST /courts/register..δημιουργία γηπέδου
 async function registerCourt(req, res) {
@@ -69,4 +69,40 @@ async function getCourtAvailabilityHandler(req, res) {
     
 }
 
-export { registerCourt, listCourts, listMyCourts,getCourtAvailabilityHandler };
+//Χειρ΄ιζεται PATCH/courts/:id update σε ενα γήπεδο
+async function updateCourtHandler(req, res) {
+    try {
+        const courtId = parseInt ( req.params.id);
+        const ownerId = req.user.userId;
+        const updates = req.body; //πχ {name:'...', pricePerHour: 20}
+
+        const updatedCourt = await updateCourt (courtId, ownerId, updates);
+        res.status(200).json(updatedCourt);
+    } catch(err) {
+        console.error(err);
+        const status = err && err.status ? err.status : 500;
+        const msg = err && err.message ? err.message : 'Σφαλαμα ενημέρωσης γηπέδου';
+        res.status(status).json({ message: msg }); 
+    }
+
+}
+
+//Χειρίζεται DELETE/courts/:id delete σε ενα γήπεδο
+async function deleteCourtHandler(req, res) {
+    try {
+        const courtId = parseInt(req.params.id);
+        const ownerId = req.user.userId;
+
+        const result = await deleteCourt(courtId, ownerId);
+        res.status(200).json(result);
+    } catch (err) {
+        console.error(err);
+        const status = err && err.status ? err.status : 500;
+        const msg = err && err.message ? err.message: 'Σφαλμα κατά την διαγραφή του γηπέδου.';
+        res.status(status).json({ message: msg });
+    }
+    
+}
+
+
+export { registerCourt, listCourts, listMyCourts,getCourtAvailabilityHandler, updateCourtHandler, deleteCourtHandler };
