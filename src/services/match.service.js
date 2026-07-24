@@ -83,7 +83,7 @@ async function createMatch ({ team1PlayerIds, team2PlayerIds, team1Score, team2S
 }
 
 //ένας παίκτης στελνει αίτημα στον owner να του βρει ματσ για καποια ώρα
-async function requestMatch({playerId, courtId, requestedTime}) {
+async function requestMatch({playerId, courtId, requestedTime, playersNeeded}) {
     const court = await prisma.court.findUnique({
         where: { id: courtId},
     });
@@ -99,7 +99,7 @@ async function requestMatch({playerId, courtId, requestedTime}) {
     });
 
     const formattedTime = new Date(requestedTime).toLocaleString('el-GR');
-    const message = `Ο παίκτης ${player.fullName} ζητά${playersNeeded} αντίπαλο(ους) για ματς στο γήπεδο "${court.name}", στις ${formattedTime}.`;
+    const message = `Ο παίκτης ${player.fullName} ζητά ${playersNeeded} αντίπαλο(ους) για ματς στο γήπεδο "${court.name}", στις ${formattedTime}.`;
 
     await createNotification(court.ownerId, message);
 
