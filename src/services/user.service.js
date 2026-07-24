@@ -52,4 +52,28 @@ async function getLeaderboard() {
     return players;
 }
 
-  export { getAllUsers, getMatchesByUser, getLeaderboard };
+//Υπολογιζει στατιστικα για παικτη
+async function getUserStats(userId) {
+    const participations = await prisma.matchParticipants.findMany({
+        where: {userId},
+        include: { match: true},
+    });
+
+    let wins = 0;
+    let losses = 0;
+
+    for (const participation of participations ) {
+        if (participation.team == participation.match.winningTeam) {
+            wins++;
+        } else {
+            losses ++;
+        }
+    }
+    
+    const totalMatches = wins +losses;
+    const winRate = totalMatches > 0 ? Math.round((wins / totalMatches) * 100):0;
+
+    return {totalMatches, wins, losses, winRate};
+}
+
+  export { getAllUsers, getMatchesByUser, getLeaderboard,getUserStats };

@@ -1,4 +1,4 @@
-import { getAllUsers, getMatchesByUser, getLeaderboard } from "../services/user.service.js";
+import { getAllUsers, getMatchesByUser, getLeaderboard, getUserStats } from "../services/user.service.js";
 
 // Επιστροφή λίστας όλων των χρηστών, χωρίς τα password
 async function getUsers(req, res) {
@@ -34,7 +34,18 @@ async function getLeaderboardHandler(req, res) {
   }  
 }
 
+//Χειρίζετα GET/users/me/stats στατιστικα συνδεμενου χρηστη
+async function getMyStats(req,res) {
+  try {
+    const userId = req.user.userId;
+    const stats = await getUserStats (userId);
+    res.status(200).json(stats);
+  } catch (error) {
+      console.error(error);
+      res.status(500).json({ message: 'Σφαλμα ανάκτησης στατιστικων.' });
+  }  
+}
 
 
 
-export { getUsers, getMyMatches, getLeaderboardHandler };
+export { getUsers, getMyMatches, getLeaderboardHandler, getMyStats };
