@@ -1,4 +1,4 @@
-import { createMatch, requestMatch } from '../services/match.service.js';
+import { createMatch, requestMatch, suggestPlayers } from '../services/match.service.js';
 
 //Χειριζεται POST /matches/register,καταγράφει νεο ματς και ενημερώνει ratings
 async function registerMatch(req, res) {
@@ -49,7 +49,24 @@ async function requestMatchHandler(req, res) {
 
 }
     
-    
+//Χειρίζετα GET/macthes/suggest-player προτεινει παικτες με παρομοι elo rating(+-100)
+async function suggestPlayersHandler(req, res) {
+    try {
+        const targetRating = parseInt( req.query.rating );
+        const excludeUserId = req.user.userId; //μην προτειενεις τον ιδιο τον χρηστη
+        
+        if (!targetRating) {
+            return res.status(400).json({ message:'To πεδιο rating ειναι υποχρεωτικό'});
+        }
+
+        const suggestions = await suggestPlayers( targetRating, excludeUserId);
+        res.status(200).json(suggestions);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: 'Σφαλμα κατά την αναζήτηση παικτων' });
+    }
+}
 
 
-export { registerMatch, requestMatchHandler };
+
+export { registerMatch, requestMatchHandler, suggestPlayersHandler };

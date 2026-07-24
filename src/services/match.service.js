@@ -106,6 +106,33 @@ async function requestMatch({playerId, courtId, requestedTime, playersNeeded}) {
     return {message: 'Το αιτημα σου στάλθηκε με επιτυχία!'};
     
 }
-export { createMatch, requestMatch };
+
+//Προτεινει παικτες με παρόμοι elo rating(+ - 100)
+async function suggestPlayers(targerRating, exludeUserId) {
+    const RATING_RANGE = 100;
+
+    const suggestedPlayers = await prisma.user.findMany ({
+        where: {
+            role: 'PLAYER',
+            id: { not: exludeUserId }, //Μην προτεινεις το ίδιο τον χρηστη
+            rating: {
+                gte: targerRating - RATING_RANGE,
+                lte: targerRating + RATING_RANGE,
+            },
+        },
+        select: {
+            id: true,
+            fullName: true,
+            rating: true,
+        },
+        orderBy: { rating: 'asc'},
+    })
+    
+    return suggestedPlayers;
+}
+
+
+
+export { createMatch, requestMatch, suggestPlayers };
     
 
