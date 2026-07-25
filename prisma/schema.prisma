@@ -32,6 +32,7 @@ model User {
     bookings                Booking[]
     MatchParticipations     MatchParticipants[]
     notifications           Notification[]
+    leagues                 League[]
     
 }
 
@@ -97,4 +98,61 @@ model Notification {
     createdAt               DateTime    @default(now())
 
     user                    User        @relation(fields: [userId], references: [id])
+}
+
+//=========
+//5x5
+
+model League {
+    id                      Int         @id     @default(autoincrement())
+    name                    String      
+    createdAt               DateTime    @default(now())
+
+    ownerId                 Int
+    owner                   User        @relation(fields: [ownerId], references: [id])
+
+    teams                   LeagueTeam[]
+    match                   LeagueMatch[]
+}
+
+model LeagueTeam {
+    id                      Int         @id     @default(autoincrement())
+    name                    String
+
+    leagueId                Int
+    league                  League      @relation(fields: [leagueId], references: [id])
+
+    homeMatches             LeagueMatch[]   @relation("Team1Matches")
+    awayMatches             LeagueMatch[]   @relation("Team2Matches")
+    goals                   MatchGoal[]
+}
+
+model LeagueMatch {
+    id                      Int         @id     @default(autoincrement())
+    scheduledAt             DateTime
+    status                  String      @default("SCHEDULED") //SCHEDULED ή PLAYED
+    team1Score              Int?
+    team2Score              Int?
+
+    leagueId                Int
+    league                  League      @relation(fields: [leagueId], references: [id])
+
+    team1Id                 Int
+    team1                   LeagueTeam  @relation("Team1Matches", fields: [team1Id], references: [id])
+    team2Id                 Int
+    team2                   LeagueTeam  @relation("Team2Matches", fields: [team2Id], references: [id])
+
+    goals                   MatchGoal[]
+}
+
+model MatchGoal {
+    id                      Int         @id      @default(autoincrement())
+    playerName              String      //Ελεύθερο κειμενο,Δεν συνδέεται με register user
+    goals                   Int
+
+    matchId                 Int
+    match                   LeagueMatch @relation(fields: [matchId], references: [id])
+
+    teamId                  Int
+    team                    LeagueTeam  @relation(fields: [teamId], references: [id])
 }

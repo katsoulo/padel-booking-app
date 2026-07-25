@@ -6,6 +6,7 @@ import courtRoutes from './src/routes/court.routes.js';
 import bookingRoutes from './src/routes/booking.routes.js';
 import matchRoutes from './src/routes/match.routes.js';
 import notificationRoutes from './src/routes/notification.routes.js';
+import leagueRoutes from './src/routes/league.routes.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -33,6 +34,7 @@ app.use('/courts', courtRoutes);
 app.use('/bookings', bookingRoutes);
 app.use('/matches', matchRoutes);
 app.use('/notifications', notificationRoutes);
+app.use('/leagues', leagueRoutes);
 
 app.listen(PORT, () => {
   console.log(`Ο διακομιστής τρέχει στη θύρα ${PORT}`);

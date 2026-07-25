@@ -3,22 +3,23 @@ import { createMatch, requestMatch, suggestPlayers } from '../services/match.ser
 //Χειριζεται POST /matches/register,καταγράφει νεο ματς και ενημερώνει ratings
 async function registerMatch(req, res) {
     try {
-        const { team1PlayerIds, team2PlayerIds, team1Score, team2Score } = req.body;
+        const { courtId,team1PlayerIds, team2PlayerIds, team1Score, team2Score } = req.body;
         
         //Eλεγχος πριν φτάσουμε στη βάση
         if (
-            !team1PlayerIds || !team2PlayerIds ||
+            !courtId || !team1PlayerIds || !team2PlayerIds ||
             team1Score === undefined || team2Score === undefined
         ) {
             return res.status(400).json({ message: 'Λειπουν Υποχρεωτικά πεδία!'});
         } 
         
-        //Eλεγχοςκάθε ομάδα να έχει 2 παίκτες
-        if (team1PlayerIds.length !== 2 || team2PlayerIds.length !== 2) {
-            return res.status(400).json({ message: 'Κάθε ομάδα πρέπει να εχει 2 παίκτες.' });
+        //Eλεγχοςκάθε ομάδα να έχει ίδιο αριθμό παικτών(για τενις 1,για παντελ 2)
+        //εξερτατε απο type γηπεδου,ελεγχεταισ στο service
+        if (team1PlayerIds.length !==  team2PlayerIds.length ) {
+            return res.status(400).json({ message: 'Oι ομάδες πρέπει να εχουν τον ίδιο αριθμό παικτών.' });
         }
         
-    const result = await createMatch ({ team1PlayerIds, team2PlayerIds, team1Score, team2Score});
+    const result = await createMatch ({ courtId, team1PlayerIds, team2PlayerIds, team1Score, team2Score});
     res.status(201).json(result);
     } catch (err) {
         console.error(err);

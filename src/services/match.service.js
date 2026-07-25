@@ -8,7 +8,35 @@ function getAverageRating(players) {
     return total / players.length;
 }
 
-async function createMatch ({ team1PlayerIds, team2PlayerIds, team1Score, team2Score }) {
+
+//Καθοριζει ποσους παίκτες χρειάζεται κάθε ομαδα
+//Τενις = 1 παίκτη/ομάδα, ο,τι άλλο (Padel,5x5) >= 2
+function getRequiredTeamSize(courtType) {
+    return courtType === 'TENNIS' ? 1 : 2;
+}
+
+async function createMatch ({ courtId, team1PlayerIds, team2PlayerIds, team1Score, team2Score }) {
+    //Βρίσκουμε το γήπεδο,για να μάθουμε τι σπορ θέλει να παίξει
+    const court = await prisma.court.findUnique({
+        where: {id: courtId},
+    });
+
+    if(!court) {
+        const error = new Error('To γήπεδο δεν βρέθηκε');
+        error.status = 404;
+        throw error;        
+    }
+
+    const requiredTeamSize = getRequiredTeamSize(court.type);
+
+    if (team1PlayerIds.length !== requiredTeamSize || team2PlayerIds.length !== requiredTeamSize) {
+        const error = new Error(
+            `Για γήπεδο τύπου "${court.type}" κάθε ομάδα πρέπει να έχει ${requiredTeamSize} παίκτη${requiredTeamSize > 1 ? 'ές' : ''}.`
+        );
+        error.status = 400;
+        throw error;
+    }
+    
     //Παίρνουμε τα τρέχοντα δεδομένα (rating) όλων των παικτών, πριν αλλάξει τίποτα
     const team1Players = await prisma.user.findMany({
         where: { id: { in: team1PlayerIds}},
@@ -56,7 +84,8 @@ async function createMatch ({ team1PlayerIds, team2PlayerIds, team1Score, team2S
         });
     }
 
-      //Δημιουργούμε το Match, μαζί με τους 4 παικτες
+      //Δημιουργούμε το Match, μαζί με τους παικτες
+      //4 για padel, 2 για τενις
       const match = await prisma.match.create({
         data: {
             team1Score,
