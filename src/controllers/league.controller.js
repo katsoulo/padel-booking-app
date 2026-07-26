@@ -25,7 +25,7 @@ async function registerLeague(req, res) {
         const league = await createLeague ({ name, ownerId});
         res.status(201).json(league);
     } catch (err) {
-        consol.error(err);
+        console.error(err);
         const status = err && err.status ? err.status : 500;
         const msg = err && err.message ? err.message : 'Σφαλμα κατά την δημιουργία πρωταθλήματος';
         res.status(status).json({ message: msg });
@@ -37,7 +37,7 @@ async function registerLeague(req, res) {
 async function listMyLeagues(req, res) {
     try {
         const ownerId = req.user.userId;
-        const leagues = await getLeagueByOwner( ownerId );
+        const leagues = await getLeaguesByOwner( ownerId );
         res.status(200).json(leagues);
     } catch (err) {
         console.error (err);
@@ -57,7 +57,7 @@ async function getLeagueHandler(req, res) {
 
         }
 
-        return res.status(404).json(league);
+        return res.status(200).json(league);
     } catch (err) {
         console.error(err);
         res.status(500).json ({ message: 'Σφάλμα κατα την ανάκτηση πρωταθλήματος'});
@@ -106,7 +106,7 @@ async function registerTeam(req, res) {
     } catch (err) {
         console.error(err);
         const status = err && err.status ? err.status : 500;
-        const msg = err & err.message ? err.message :'Σφάλμα κατά την προσθήκη ομάδας.';
+        const msg = err && err.message ? err.message :'Σφάλμα κατά την προσθήκη ομάδας.';
         res.status(status).json({ message: msg});
     }
     
@@ -127,7 +127,7 @@ async function listTeams(req, res) {
 //Χειρίζεται GET/leagues/:leagueId/teams, λίστα ομάδων πρωταθλήματος (δημόσιο)
 async function registerMatch(req, res) {
     try {
-        const leagueId = parseInt(req.params,leagueId);
+        const leagueId = parseInt(req.params.leagueId);
         const ownerId = req.user.userId;
         const { team1Id, team2Id, scheduledAt} = req.body;
 
@@ -136,12 +136,12 @@ async function registerMatch(req, res) {
 
         }
 
-        const match = await createLeagueMatch({ leagueId, ownerId, team1Id, team2Id, scheduleAt});
+        const match = await createLeagueMatch({ leagueId, ownerId, team1Id, team2Id, scheduledAt});
         res.status(201).json(match);
     } catch (err) {
         console.error(err);
         const status = err && err.status ? err.status : 500;
-        const msg = err & err.message ? err.message :'Σφάλμα κατά την δημιουργία αγωνων.';
+        const msg = err && err.message ? err.message :'Σφάλμα κατά την δημιουργία αγωνων.';
         res.status(status).json({ message: msg});
     }
     
@@ -151,7 +151,7 @@ async function registerMatch(req, res) {
 async function listMatches(req, res) {
     try {
         const leagueId = parseInt(req.params,leagueId);
-        const matches = awaitMatchesByLeague(leagueId);
+        const matches = await MatchesByLeague(leagueId);
         res.status(200).json(matches);
     } catch (err) {
         console.error(err);
@@ -165,7 +165,7 @@ async function listMatches(req, res) {
 async function registerMatchResultHandler(req, res) {
     try {
         const leagueId = parseInt(req.params.leagueId);
-        const machId =  parseInt(req.params.matchId);
+        const matchId =  parseInt(req.params.matchId);
         const ownerId = req.user.userId;
         const { team1Score, team2Score, goals }= req.body;
 

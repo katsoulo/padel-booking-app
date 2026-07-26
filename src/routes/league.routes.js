@@ -21,11 +21,11 @@ const router = express.Router();
 router.post('/register', requireAuth, requireRole('OWNER'), registerLeague);
 router.get('/my-leagues', requireAuth, requireRole('OWNER'), listMyLeagues);
 router.get('/:id', getLeagueHandler);
-router.get('/id/standings', getStandingsHandler);
+router.get('/:id/standings', getStandingsHandler);
 router.get('/:id/top-scorers', getTopScorersHandler);
 
 router.post('/:leagueId/teams', requireAuth, requireRole('OWNER'), registerTeam);
-router.get('/:id/leagueId/teams', listTeams);
+router.get('/leagueId/teams', listTeams);
 
 router.post('/:leagueId/matches', requireAuth, requireRole('OWNER'), registerMatch);
 router.get('/:leagueId/matches', listMatches);

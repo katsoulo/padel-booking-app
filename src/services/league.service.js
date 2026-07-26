@@ -65,7 +65,7 @@ async function  getTeamsByLeague(leagueId) {
 }
 
 //Δημιουργία αγώνα, μόνο απο Owner πρωταθληματος
-async function createLeagueMatch({ leagueId, ownerId, team1Id, team2Id, scheduleAt }) {
+async function createLeagueMatch({ leagueId, ownerId, team1Id, team2Id, scheduledAt }) {
     const league = await prisma.league.findUnique({
         where: { id: leagueId },
     });
@@ -104,7 +104,7 @@ async function createLeagueMatch({ leagueId, ownerId, team1Id, team2Id, schedule
             leagueId,
             team1Id,
             team2Id,
-            scheduleAt: new Date(scheduleAt),
+            scheduledAt: new Date(scheduledAt),
         },
     });
 
@@ -120,7 +120,7 @@ async function getMatchesByLeague(leagueId) {
             team1: {select: { id: true, name: true}},
             team2: {select: { id: true, name: true}},
         },
-        orderBy: { scheduleAt: 'asc'},
+        orderBy: { scheduledAt: 'asc'},
     });
     return matches;
     
@@ -158,7 +158,7 @@ async function registerMatchResult({ leagueId, matchId, ownerId, team1Score, tea
     //Eλεγχος οτι κάθε σκόρερ αν΄κει σε μια από ττις δύο ομάδες του αγώανα
     const goalList = goals || [];
     for (const goal of goalList) {
-        if (goal.teamId !== match.team1id && goal.teamId !== match.team2Id) {
+        if (goal.teamId !== match.team1Id && goal.teamId !== match.team2Id) {
             const error = new Error(
                 `Ο παίκτης "${goal.playerName}" έχει teamId που δεν ανήκει σε αυτόν τον αγώνα`
             );
@@ -174,8 +174,8 @@ async function registerMatchResult({ leagueId, matchId, ownerId, team1Score, tea
             team2Score,
             status: 'PLAYED',
             goals: {
-                create: goalsList.map((g) => ({
-                    playerName:g,playerName,
+                create: goalList.map((g) => ({
+                    playerName:g.playerName,
                     goals: g.goals,
                     teamId: g.teamId,
                 })),
@@ -205,7 +205,7 @@ async function getStandings(leagueId) {
         let wins = 0, draws = 0, losses = 0, goalsFor = 0, goalsAgainst  = 0;
 
         for (const match of matches) {
-            if (match.team1Id === teamId) {
+            if (match.team1Id === team.id) {
                 goalsFor += match.team1Score;
                 goalsAgainst += match.team2Score;
                 if ( match.team1Score > match.team2Score ) wins++;
