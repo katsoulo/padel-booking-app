@@ -27,6 +27,8 @@ model User {
     rating                  Int         @default(1000)
     createdAt               DateTime    @default(now()) 
 
+    captain1Teams           LeagueTeam[]    @relation("TeamCaptain1")
+    captain2Teams           LeagueTeam[]    @relation("TeamCaptain2")
     
     courts                  Court[] 
     bookings                Booking[]
@@ -101,11 +103,12 @@ model Notification {
 }
 
 //=========
-//5x5
+//Πρωταθληματ 5x5,παντελ,τενις
 
 model League {
     id                      Int         @id     @default(autoincrement())
     name                    String      
+    sportType               String      @default("5X5")     //5x5 | PADEL | TENNIS
     createdAt               DateTime    @default(now())
 
     ownerId                 Int
@@ -117,11 +120,17 @@ model League {
 
 model LeagueTeam {
     id                      Int         @id     @default(autoincrement())
-    name                    String
+    name                    String         
+    status                  String      @default("ACTIVE")  //ACTIVW || WIHDRAWN
 
     leagueId                Int
-    league                  League      @relation(fields: [leagueId], references: [id])
+    league                  League      @relation(fields: [leagueId], references: [id], onDelete: Cascade)
 
+    captain1Id              Int?         
+    captain1                User?            @relation("TeamCaptain1", fields: [captain1Id], references: [id])
+    captain2Id              Int?    
+    captain2                User?            @relation("TeamCaptain2", fields: [captain2Id], references: [id])
+    
     homeMatches             LeagueMatch[]   @relation("Team1Matches")
     awayMatches             LeagueMatch[]   @relation("Team2Matches")
     goals                   MatchGoal[]
@@ -133,9 +142,10 @@ model LeagueMatch {
     status                  String      @default("SCHEDULED") //SCHEDULED ή PLAYED
     team1Score              Int?
     team2Score              Int?
+    forfeited               Boolean     @default(false)
 
     leagueId                Int
-    league                  League      @relation(fields: [leagueId], references: [id])
+    league                  League      @relation(fields: [leagueId], references: [id], onDelete: Cascade)
 
     team1Id                 Int
     team1                   LeagueTeam  @relation("Team1Matches", fields: [team1Id], references: [id])
@@ -151,7 +161,7 @@ model MatchGoal {
     goals                   Int
 
     matchId                 Int
-    match                   LeagueMatch @relation(fields: [matchId], references: [id])
+    match                   LeagueMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
     teamId                  Int
     team                    LeagueTeam  @relation(fields: [teamId], references: [id])

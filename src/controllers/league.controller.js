@@ -3,18 +3,23 @@ import {
     getLeaguesByOwner,
     getLeagueById,
     createLeagueTeam,
+    updateLeagueTeam,
     getTeamsByLeague,
     createLeagueMatch,
     getMatchesByLeague,
     registerMatchResult,
     getStandings,
-    getTopScorers
+    getTopScorers,   
+    deleteLeague,
+    deleteLeagueMatch,
+    withdrawLeagueTeam,
+    updateLeagueMatch,
 } from '../services/league.service.js';
 
 //Χειρίζεται POST/leagues/register, δημιουργία νέου πρωταθλήματος
 async function registerLeague(req, res) {
     try {
-        const { name } = req.body;
+        const { name, sportType } = req.body;
         const ownerId = req.user.userId; //δεν μπορεί να πλαστογραφηθει ποιος είναι ο ιδιοκτήτης
 
         if (!name) {
@@ -22,7 +27,7 @@ async function registerLeague(req, res) {
 
         }
 
-        const league = await createLeague ({ name, ownerId});
+        const league = await createLeague ({ name, ownerId, sportType});
         res.status(201).json(league);
     } catch (err) {
         console.error(err);
@@ -95,19 +100,38 @@ async function registerTeam(req, res) {
     try {
         const leagueId = parseInt(req.params.leagueId);
         const ownerId = req.user.userId;
-        const { name } = req.body;
+        const { name, captain1Id, captain2Id } = req.body;
 
         if(!name) {
             return res.status(400).json({ message: 'Το πεδίο name είναι υποχρεωτικό'});
         }
 
-        const team = await createLeagueTeam({ leagueId, ownerId, name });
+        const team = await createLeagueTeam({ leagueId, ownerId, name, captain1Id, captain2Id });
         res.status(201).json(team);
     } catch (err) {
         console.error(err);
         const status = err && err.status ? err.status : 500;
         const msg = err && err.message ? err.message :'Σφάλμα κατά την προσθήκη ομάδας.';
         res.status(status).json({ message: msg});
+    }
+    
+}
+
+//Χειριζεται PATCH/leagues/leaguesId/temas/:teamId, ενημέρωση ομάδας(name,captains)
+async function updateTeamHandler(req, res) {
+    try {
+        const leagueId = parseInt(req.params.leagueId);
+        const teamId = parseInt(req.params.teamId);
+        const ownerId =  req.user.userId;
+        const updates = req.body; //π.χ. { name: '...' } ή { captain1Id: 5 } ή συνδυασμός
+
+        const updateTeam = await updateLeagueTeam({leagueId, teamId, ownerId, updates});
+        res.status(200).json(updateTeam);
+    } catch(err) {
+        console.error(err);
+        const status = err && err.status ? err.status: 500;  
+        const msg = err && err.message ? err.message: 'Σφαλμα κατα την ενημέρωση ομάδας';
+        res.status(status).json({message: msg});
     }
     
 }
@@ -150,8 +174,8 @@ async function registerMatch(req, res) {
 //Χειρίζεται GET/leagues/:leagueId/matches, όλοι οι αγώνες πρωταθλήματος (δημόσιο)
 async function listMatches(req, res) {
     try {
-        const leagueId = parseInt(req.params,leagueId);
-        const matches = await MatchesByLeague(leagueId);
+        const leagueId = parseInt(req.params.leagueId);
+        const matches = await getMatchesByLeague(leagueId);
         res.status(200).json(matches);
     } catch (err) {
         console.error(err);
@@ -184,6 +208,76 @@ async function registerMatchResultHandler(req, res) {
     
 }
 
+//Χειρίζεται DELETE?leagues/id,διαγραφη ολκληρου πρωταθληματος
+async function deleteLeagueHandler(req, res) {
+    try {
+        const leagueId = parseInt(req.params.id);
+        const ownerId = req.user.userId;
+
+        const result = await deleteLeague ({ leagueId, ownerId});
+        res.status(200).json(result);
+    } catch (err) {
+        console.error(err);
+        const status =err && err.status ? err.status : 500;
+        const msg = err && err.message ? err.message: 'Σφαλμα κατα τη διαγραφή πρωταθληματος'; 
+        res.status(status).json({message: msg});
+    }
+}
+
+//Χειρίζεται DELETE/leagues/id,αποσυρση ομάδας
+async function withdrawTeamHandler(req, res) {
+    try {
+        const leagueId = parseInt(req.params.leagueId);
+        const teamId = parseInt(req.params.teamId);
+        const ownerId = req.user.userId;
+
+        const result = await withdrawLeagueTeam({ leagueId, teamId, ownerId});
+        res.status(200).json(result);
+    } catch (err) {
+        console.error(err);
+        const status = err && err.status ? err.status : 500;
+        const msg = err && err.message ? err.message : 'Σφαλμα κατά την απόσυρση της ομάδας';
+        res.status(status).json({message: msg});
+    }
+}
+
+//Χειρίζεται PATCH/leagues/:leagueId/matches/:matchId,ενημερωση fixture
+async function updateMatchHandler(req, res) {
+    try {
+        const leagueId = parseInt(req.params.leagueId);
+        const matchId = parseInt(req.params.matchId);
+        const ownerId = req.user.userId;
+        const updates = req.body;
+
+        const updatedMatch = await updateLeagueMatch ({leagueId, matchId, ownerId, updates});
+        res.status(200).json(updatedMatch);
+    } catch (err) {
+        console.error(err);
+        const status = err && err.status ? err.status : 500;
+        const msg = err && err.message ? err.message : 'Σφαλμα κατα την ενημερωση';
+        res.status(status).json({ message: msg}); 
+    }
+}
+
+//Χειρίζεται DELETE/leagues/id,διαγραφη fixtures
+async function deleteMatchHandler(req, res) {
+    try {
+        const leagueId = parseInt(req.params.leagueId);
+        const matchId = parseInt(req.params.matchId);
+        const ownerId = req.user.userId;
+
+        const result = await deleteLeagueMatch ({ leagueId, matchId, ownerId});
+        res.status(200).json(result);
+    } catch(err) {
+        console.error(err);
+        const status = err && err.status ? err.status: 500;
+        const msg = err && err.message ? err.message: 'Σφαλμα κατα την διαγραφή αγώνα';
+        res.status(status).json({message : msg}); 
+    }
+}
+
+
+
 export{
     registerLeague,
     listMyLeagues,
@@ -191,8 +285,13 @@ export{
     getStandingsHandler,
     getTopScorersHandler,
     registerTeam,
+    updateTeamHandler,
     listTeams,
     registerMatch,
     listMatches,
-    registerMatchResultHandler
+    deleteLeagueHandler,
+    withdrawTeamHandler,
+    updateMatchHandler,
+    deleteMatchHandler,
+    registerMatchResultHandler,
 };
