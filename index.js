@@ -7,12 +7,19 @@ import bookingRoutes from './src/routes/booking.routes.js';
 import matchRoutes from './src/routes/match.routes.js';
 import notificationRoutes from './src/routes/notification.routes.js';
 import leagueRoutes from './src/routes/league.routes.js';
+import cors from 'cors';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 //Helmet προσθέτει αυτόματα HTTP security headers (προστασία από κοινές επιθέσεις)
 app.use(helmet());
+
+//Cors
+app.use(cors({
+  origin: 'http://localhost5173',//Η διεύθυνση του react dev servver(Vite default)
+  credentials: true
+}));
 
 //ενδιαμεσο λογισμικό (middleware) που μετατρέπει τα εισερχόμενα δεδομένα JSON σε αντικείμενα JavaScript
 app.use(express.json());
