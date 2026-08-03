@@ -14,6 +14,16 @@ const loginLimiter = rateLimit({
     legacyHeaders: false,
 })
 
+//Περιοριζει τις εγγραφές,max 10 νεους λογαριασμούς ανα ώρα ανα IP
+//Προστασια απο sspam account creation
+const registerLimiter = rateLimit({
+    windowMs: 60*60*1000, //1 ωρα σε milliseconds
+    max: 10,
+    message: { message: 'Πολλές προσπάθεις εγγραφης.Δοκιμαστε ξανά αργοτερα!'},
+    standardHeaders: true,
+    legacyHeaders: false,
+})
+
 //οι διαδρομές είναι με βάση το '/auth' στο index.js
 //πληρες url: POST/auth/register, POST/auth/login
 router.post("/register", register);

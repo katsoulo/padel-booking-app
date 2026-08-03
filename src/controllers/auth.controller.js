@@ -6,6 +6,11 @@ import { handleControllerError } from '../utils/errorHandler.js';
 async function register(req, res) {
     try {
         const { email, password, fullName, role } = req.body;
+        
+        if (!password || password.length < 8){
+            return res.status(400).json({ message: 'O κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.'});
+        }
+        
         const user = await registerUser({ email, password, fullName, role });
         res.status(201).json({ user });
     } catch (err) {
