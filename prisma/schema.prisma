@@ -115,7 +115,7 @@ model League {
     owner                   User        @relation(fields: [ownerId], references: [id])
 
     teams                   LeagueTeam[]
-    match                   LeagueMatch[]
+    matches                   LeagueMatch[]
 }
 
 model LeagueTeam {

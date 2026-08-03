@@ -1,4 +1,5 @@
 import { createMatch, requestMatch, suggestPlayers } from '../services/match.service.js';
+import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /matches/register,καταγράφει νεο ματς και ενημερώνει ratings
 async function registerMatch(req, res) {
@@ -22,10 +23,7 @@ async function registerMatch(req, res) {
     const result = await createMatch ({ courtId, team1PlayerIds, team2PlayerIds, team1Score, team2Score});
     res.status(201).json(result);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status: 500;
-        const msg = err && err.message ? err.message: 'Σφαλμα κατα την καταγραφή του ματς.';
-        res.status(status).json({ message: msg});
+        handleControllerError(err, res, 'Σφαλμα κατα την καταγραφή του ματς.');
     }
 }
 
@@ -42,10 +40,7 @@ async function requestMatchHandler(req, res) {
         const result = await requestMatch({ playerId, courtId, requestedTime, playersNeeded});
         res.status(201).json(result);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message : 'Σφάλμα κατά την αποστολή του αιτηαματος'
-        res.status(status).json({ message: msg});
+        handleControllerError(Error, res, 'Σφάλμα κατά την αποστολή του αιτηαματος');
     }
 
 }
@@ -63,8 +58,7 @@ async function suggestPlayersHandler(req, res) {
         const suggestions = await suggestPlayers( targetRating, excludeUserId);
         res.status(200).json(suggestions);
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Σφαλμα κατά την αναζήτηση παικτων' });
+        handleControllerError(err, res, 'Σφαλμα κατά την αναζήτηση παικτων');
     }
 }
 

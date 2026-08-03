@@ -15,6 +15,7 @@ import {
     withdrawLeagueTeam,
     updateLeagueMatch,
 } from '../services/league.service.js';
+import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειρίζεται POST/leagues/register, δημιουργία νέου πρωταθλήματος
 async function registerLeague(req, res) {
@@ -30,10 +31,7 @@ async function registerLeague(req, res) {
         const league = await createLeague ({ name, ownerId, sportType});
         res.status(201).json(league);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message : 'Σφαλμα κατά την δημιουργία πρωταθλήματος';
-        res.status(status).json({ message: msg });
+        handleControllerError(err, res, 'Σφαλμα κατά την δημιουργία πρωταθλήματος');
     }
     
 }
@@ -45,8 +43,7 @@ async function listMyLeagues(req, res) {
         const leagues = await getLeaguesByOwner( ownerId );
         res.status(200).json(leagues);
     } catch (err) {
-        console.error (err);
-        res.status(500).json ({ message: 'Σφαλμα κατά την ανάκτηση πρωταθλημάτων'});
+        handleControllerError(err, res, 'Σφαλμα κατά την ανάκτηση πρωταθλημάτων');
     }
     
 }
@@ -64,8 +61,7 @@ async function getLeagueHandler(req, res) {
 
         return res.status(200).json(league);
     } catch (err) {
-        console.error(err);
-        res.status(500).json ({ message: 'Σφάλμα κατα την ανάκτηση πρωταθλήματος'});
+        handleControllerError(err, res, 'Σφάλμα κατα την ανάκτηση πρωταθλήματος');
     }
     
 }
@@ -77,8 +73,7 @@ async function getStandingsHandler(req, res) {
         const standings = await getStandings(leagueId);
         res.status(200).json(standings);
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Σφάλμα κατά τον υπολογισμό βαθμολογίας.' });
+        handleControllerError(err, res, 'Σφάλμα κατά τον υπολογισμό βαθμολογίας.');    
     }
 }
 
@@ -89,8 +84,7 @@ async function getTopScorersHandler(req, res) {
         const topScorers = await getTopScorers(leagueId);
         res.status(200).json(topScorers);
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Σφάλμα κατά την ανάκτηση σκόρερ.'});
+        handleControllerError(err, res, 'Σφάλμα κατά την ανάκτηση σκόρερ.');
     }
     
 }
@@ -109,10 +103,7 @@ async function registerTeam(req, res) {
         const team = await createLeagueTeam({ leagueId, ownerId, name, captain1Id, captain2Id });
         res.status(201).json(team);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message :'Σφάλμα κατά την προσθήκη ομάδας.';
-        res.status(status).json({ message: msg});
+        handleControllerError(err, res, 'Σφάλμα κατά την προσθήκη ομάδας.');
     }
     
 }
@@ -128,10 +119,7 @@ async function updateTeamHandler(req, res) {
         const updateTeam = await updateLeagueTeam({leagueId, teamId, ownerId, updates});
         res.status(200).json(updateTeam);
     } catch(err) {
-        console.error(err);
-        const status = err && err.status ? err.status: 500;  
-        const msg = err && err.message ? err.message: 'Σφαλμα κατα την ενημέρωση ομάδας';
-        res.status(status).json({message: msg});
+        handleControllerError(err, res, 'Σφαλμα κατα την ενημέρωση ομάδας');
     }
     
 }
@@ -143,8 +131,7 @@ async function listTeams(req, res) {
         const teams = await getTeamsByLeague(leagueId);
         res.status(200).json(teams);
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Σφάλμα κατά την ανάκτηση ομάδων.' });
+        handleControllerError(err, res, 'Σφάλμα κατά την ανάκτηση ομάδων.');
     }
 }
 
@@ -163,10 +150,7 @@ async function registerMatch(req, res) {
         const match = await createLeagueMatch({ leagueId, ownerId, team1Id, team2Id, scheduledAt});
         res.status(201).json(match);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message :'Σφάλμα κατά την δημιουργία αγωνων.';
-        res.status(status).json({ message: msg});
+        handleControllerError(err, res, 'Σφάλμα κατά την δημιουργία αγωνων.');
     }
     
 }
@@ -178,8 +162,7 @@ async function listMatches(req, res) {
         const matches = await getMatchesByLeague(leagueId);
         res.status(200).json(matches);
     } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: 'Σφάλμα κατά την ανάκτηση αγώνων.'});
+        handleControllerError(err, res, 'Σφάλμα κατά την ανάκτηση αγώνων.');
     }
     
 }
@@ -200,10 +183,7 @@ async function registerMatchResultHandler(req, res) {
         const result = await registerMatchResult ({ leagueId, matchId, ownerId, team1Score, team2Score, goals });
         res.status(200).json(result);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message : 'Σφάλμα κατά την καταχώρηση αποτελέσματος.';
-        res.status(status).json({ message:msg});
+        handleControllerError(err, res, 'Σφάλμα κατά την καταχώρηση αποτελέσματος.');
     }
     
 }
@@ -217,10 +197,7 @@ async function deleteLeagueHandler(req, res) {
         const result = await deleteLeague ({ leagueId, ownerId});
         res.status(200).json(result);
     } catch (err) {
-        console.error(err);
-        const status =err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message: 'Σφαλμα κατα τη διαγραφή πρωταθληματος'; 
-        res.status(status).json({message: msg});
+        handleControllerError(err, res, 'Σφαλμα κατα τη διαγραφή πρωταθληματος');
     }
 }
 
@@ -234,10 +211,7 @@ async function withdrawTeamHandler(req, res) {
         const result = await withdrawLeagueTeam({ leagueId, teamId, ownerId});
         res.status(200).json(result);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message : 'Σφαλμα κατά την απόσυρση της ομάδας';
-        res.status(status).json({message: msg});
+        handleControllerError(err, res, 'Σφαλμα κατά την απόσυρση της ομάδας');
     }
 }
 
@@ -252,10 +226,7 @@ async function updateMatchHandler(req, res) {
         const updatedMatch = await updateLeagueMatch ({leagueId, matchId, ownerId, updates});
         res.status(200).json(updatedMatch);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message : 'Σφαλμα κατα την ενημερωση';
-        res.status(status).json({ message: msg}); 
+        handleControllerError(err, res, 'Σφαλμα κατα την ενημερωση'); 
     }
 }
 
@@ -269,10 +240,7 @@ async function deleteMatchHandler(req, res) {
         const result = await deleteLeagueMatch ({ leagueId, matchId, ownerId});
         res.status(200).json(result);
     } catch(err) {
-        console.error(err);
-        const status = err && err.status ? err.status: 500;
-        const msg = err && err.message ? err.message: 'Σφαλμα κατα την διαγραφή αγώνα';
-        res.status(status).json({message : msg}); 
+        handleControllerError(err, res, 'Σφαλμα κατα την διαγραφή αγώνα'); 
     }
 }
 

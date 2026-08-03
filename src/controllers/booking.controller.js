@@ -1,4 +1,5 @@
 import { createBooking, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer } from '../services/booking.service.js';
+import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /bookings/register..Δημιουργια νεας κρατησης
 
@@ -15,10 +16,7 @@ async function registerBooking(req, res) {
         const booking = await createBooking({ courtId, playerId, startTime, endTime });
         res.status(201).json(booking);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message :  'Σφαλμα στην δημιουργια της κρατησης';
-        res.status(status).json({ message:msg });
+        handleControllerError(err, res, 'Σφαλμα στην δημιουργια της κρατησης');
     }
 }
 
@@ -28,10 +26,7 @@ async function listBookings(req, res) {
         const bookings = await getAllBookings();
         res.status(200).json(bookings);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message : 'Σφαλμα στη λιστα κρατησεων';
-        res.status(status).json({ message:msg });
+        handleControllerError(err, res, 'Σφαλμα στη λιστα κρατησεων');
     }
 }
 
@@ -42,10 +37,7 @@ async function listMyCourtBookings(req, res) {
         const bookings = await getBookingByOwner(ownerId);
         res.status(200).json(bookings);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message : 'Σφαλμα στην ανάκτησ κρατήσεων.';
-        res.status(status).json({ message: msg});
+        handleControllerError(err,res, 'Σφαλμα στην ανάκτησ κρατήσεων.');
     }
 }
 
@@ -58,10 +50,7 @@ async function cancelBookingHandler(req, res) {
         const updateBooking = await cancelBooking(bookingId, ownerId);
         res.status(200).json(updateBooking);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message :'Σφαλμα στην ακύρωση της κράτησης!';
-        res.status(status).json({message: msg}); 
+        handleControllerError(err, res, 'Σφαλμα στην ακύρωση της κράτησης!'); 
     }
     
 }
@@ -75,10 +64,7 @@ async function cancelMyBookingHandler(req, res) {
         const updatedBooking = await cancelBookingAsPlayer (bookingId, playerId);
         res.status(200).json(updatedBooking);
     } catch(err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message : 'Σφαλμα στην ακύρωση της κράτησης';
-        res.status(status).json ({ message: msg});
+        handleControllerError(err, res, 'Σφαλμα στην ακύρωση της κράτησης');
     }
     
 }

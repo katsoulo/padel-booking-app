@@ -1,4 +1,5 @@
 import { createCourt, getAllCourts, getCourtsByOwner, getCourtAvailability, updateCourt, deleteCourt} from '../services/court.service.js';
+import { handleControllerError } from '../utils/errorHandler.js';
 
 // POST /courts/register..δημιουργία γηπέδου
 async function registerCourt(req, res) {
@@ -15,10 +16,7 @@ async function registerCourt(req, res) {
         const court = await createCourt({ name, type, pricePerHour, ownerId });
         res.status(201).json(court);
     } catch (err) {
-        console.error(err);
-        const status = err && err.statusCode ? err.statusCode : 500;
-        const msg = err && err.message ? err.message : 'Σφάλμα  στην δημιουργία γηπεδου.';
-        res.status(status).json({ message: msg });
+        handleControllerError(err, res, 'Σφάλμα  στην δημιουργία γηπεδου.');
     }
 }
 
@@ -28,10 +26,7 @@ async function listCourts(req, res) {
         const courts = await getAllCourts();
         res.status(200).json(courts);
     } catch (err) {
-        console.error(err);
-        const status = err && err.statusCode ? err.statusCode : 500;
-        const msg = err && err.message ? err.message : 'Σφάλμα στην ανακτηση των γηπέδων.';
-        res.status(status).json({ message: msg });
+        handleControllerError(err, res, 'Σφάλμα στην ανακτηση των γηπέδων.');
     }
 }
 
@@ -42,10 +37,7 @@ async function listMyCourts(req, res) {
         const courts = await getCourtsByOwner( ownerId);
         res.status(200).json (courts);
     } catch (err) {
-        console.error(err);
-        const status = err && err.statusCode ? err.statusCode : 500;
-        const msg = err && err.message ? err.message : 'Σφαλμα στην ανάκηση γηπέδων σου!.';
-        res.status(status).json({ message: msg});
+        handleControllerError(err, res, 'Σφαλμα στην ανάκηση γηπέδων σου!.');
     }
     
 }
@@ -63,8 +55,7 @@ async function getCourtAvailabilityHandler(req, res) {
         const bookedSlots = await getCourtAvailability ( courtId, date);
         res.status(200).json({ courtId, date, bookedSlots});
     } catch (err) {
-        console.error(err);
-        res.status(500).json({message: 'Σφαλαμα ανακτησης διαθεσιμότητας'}); 
+        handleControllerError(err, res,'Σφαλαμα ανακτησης διαθεσιμότητας'); 
     }
     
 }
@@ -79,10 +70,7 @@ async function updateCourtHandler(req, res) {
         const updatedCourt = await updateCourt (courtId, ownerId, updates);
         res.status(200).json(updatedCourt);
     } catch(err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message : 'Σφαλαμα ενημέρωσης γηπέδου';
-        res.status(status).json({ message: msg }); 
+        handleControllerError(err, res, 'Σφαλμα ενημέρωσης γηπέδου');
     }
 
 }
@@ -96,10 +84,7 @@ async function deleteCourtHandler(req, res) {
         const result = await deleteCourt(courtId, ownerId);
         res.status(200).json(result);
     } catch (err) {
-        console.error(err);
-        const status = err && err.status ? err.status : 500;
-        const msg = err && err.message ? err.message: 'Σφαλμα κατά την διαγραφή του γηπέδου.';
-        res.status(status).json({ message: msg });
+        handleControllerError(err, res, 'Σφαλμα κατά την διαγραφή του γηπέδου.');
     }
     
 }

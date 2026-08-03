@@ -1,4 +1,5 @@
 import { getAllUsers, getMatchesByUser, getLeaderboard, getUserStats } from "../services/user.service.js";
+import { handleControllerError } from "../utils/errorHandler.js";
 
 // Επιστροφή λίστας όλων των χρηστών, χωρίς τα password
 async function getUsers(req, res) {
@@ -6,8 +7,7 @@ async function getUsers(req, res) {
     const users = await getAllUsers();
     res.json(users);
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Κάτι πήγε στραβά με τη βάση δεδομένων" });
+    handleControllerError(error, res,'Κάτι πήγε στραβά με τη βάση δεδομένων');
   }
 }   
 
@@ -18,8 +18,7 @@ async function getMyMatches(req, res) {
     const matches = await getMatchesByUser(userId);
     res.status(200).json(matches);
   } catch (error) {
-    console.error(error);
-    res.status(500).json ({ message : "Σφαλμα αάκτησης ιστορικού!"});
+    handleControllerError(error, res, 'Σφαλμα αάκτησης ιστορικού!');
   } 
 }
 
@@ -29,8 +28,7 @@ async function getLeaderboardHandler(req, res) {
       const leaderboard = await getLeaderboard();
       res.status(200).json(leaderboard);
   } catch(error) {
-      console.error(error);
-      res.status(500).json({ message: 'Σφαλμα ανάκτησης καταταξης!'});
+      handleControllerError(error, res, 'Σφαλμα ανάκτησης καταταξης!');
   }  
 }
 
@@ -41,8 +39,7 @@ async function getMyStats(req,res) {
     const stats = await getUserStats (userId);
     res.status(200).json(stats);
   } catch (error) {
-      console.error(error);
-      res.status(500).json({ message: 'Σφαλμα ανάκτησης στατιστικων.' });
+      handleControllerError(error, res, 'Σφαλμα ανάκτησης στατιστικων.');
   }  
 }
 

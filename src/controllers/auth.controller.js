@@ -1,4 +1,6 @@
 import { registerUser, loginUser } from '../services/auth.service.js';
+import { handleControllerError } from '../utils/errorHandler.js';
+
 
 //POST /auth/register..Δημιουργια νεου χρηστη
 async function register(req, res) {
@@ -7,10 +9,7 @@ async function register(req, res) {
         const user = await registerUser({ email, password, fullName, role });
         res.status(201).json({ user });
     } catch (err) {
-        console.error("--- ΜΟΛΙΣ ΧΤΥΠΗΣΕ ΤΟ ΝΕΟ CATCH BLOCK ---",err);
-        const status = err && err.statusCode ? err.statusCode : 500;
-        const msg = err && err.message ? err.message : 'Σφάλμα κατά την εγγραφή χρήστη.';
-        res.status(status).json({ message: msg });
+        handleControllerError ( err, res, 'Σφάλμα κατά την εγγραφή χρήστη.');
     }
 }
 
@@ -21,10 +20,7 @@ async function login(req, res) {
         const { token, user } = await loginUser({ email, password });
         res.status(200).json({ token, user });
     } catch (err) {
-        console.error(err);
-        const status = err && err.statusCode ? err.statusCode : 500;
-        const msg = err && err.message ? err.message : 'Σφάλμα κατά την σύνδεση χρήστη.';
-        res.status(status).json({ message: msg });
+        handleControllerError( err, res, 'Σφάλμα κατά την σύνδεση χρήστη.');
     }
 }
 

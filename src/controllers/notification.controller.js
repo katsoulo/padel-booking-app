@@ -1,4 +1,5 @@
 import { getNotificationsByUser } from "../services/notification.service.js";
+import { handleControllerError } from '../utils/errorHandler.js';
 
 //Xειριζεται GET/notifications επιστρέφει ειδοποιήσεις συνδεμένου χρήστη
 async function listMyNotifications(req, res) {
@@ -7,8 +8,7 @@ async function listMyNotifications(req, res) {
         const notification = await getNotificationsByUser(userId);
         res.status(200).json(notification);
     } catch (err) {
-        console.error(err) ;
-        res.status(500).json({ message: 'Σφαλμα κατα την ανακτηση ειδοποιησεων. ' });
+        handleControllerError(err, res, 'Σφαλμα κατα την ανακτηση ειδοποιησεων. ');
     }
 }
 
