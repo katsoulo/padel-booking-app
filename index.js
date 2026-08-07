@@ -8,6 +8,8 @@ import matchRoutes from './src/routes/match.routes.js';
 import notificationRoutes from './src/routes/notification.routes.js';
 import leagueRoutes from './src/routes/league.routes.js';
 import cors from 'cors';
+import cron from 'node-cron';
+import { sendUpcomingReminders } from './src/services/booking.service.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -45,6 +47,11 @@ app.use('/leagues', leagueRoutes);
 
 app.listen(PORT, () => {
   console.log(`Ο διακομιστής τρέχει στη θύρα ${PORT}`);
+});
+
+//Ελεγχει για επερχχόμενες κρατησεις καθε 15 λεπτα και στελνει υπενθυμισεις
+cron.schedule('*/15 * * * *', () => {
+  sendUpcomingReminders().catch((err) => console.error('Σφαλμα υπενθυμισεων: ', err));
 });
 
 //λυση για να κραταει το server ανοιχτό καθως έκανε "clean exit" μετά την εκκίνηση

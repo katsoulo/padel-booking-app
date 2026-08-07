@@ -60,6 +60,9 @@ model Booking {
     status                  String      @default("CONFIRMED") 
     createdAt               DateTime    @default(now())
 
+    reminder24hSent         Boolean     @default(false)
+    reminder4hSent          Boolean     @default(false)
+    
     playerId                Int
     player                  User        @relation(fields: [playerId], references: [id])
 

@@ -132,6 +132,51 @@ async function cancelBookingAsPlayer(bookingId, playerId) {
     return updatedBooking;
 }
 
+//Ελεγχος όλων των ενεργων κρατησεων
+//στελνει υπενθυμιση 24 ωρες πριν, και ξανα 4 ωρες πριν το ματσ
+async function sendUpcomingReminders() {
+    const now = new Date();
+    const in24h = new Date(now.getTime() + 24 * 60* 60 * 1000);
+    const in4h =  new Date(now.getTime() + 4 * 60 * 60 * 1000);
 
+    //Yπενθυμιση 24ωρων
+    const bookings24h = await prisma.booking.findMany({
+        where:  { 
+            status: 'CONFIRMED',
+            reminder24hSent: false,
+            startTime: {gte: now, lte:in24h},
+        },
+        include: {court: true},
+    });
 
-export { createBooking, getAllBookings, getBookingByOwner,cancelBooking, cancelBookingAsPlayer };
+    for (const booking of bookings24h) {
+        const message = `Υπενθύμιση: έχεις κράτηση στο "${booking.court.name}" αύριο στις ${booking.startTime.toLocaleString('el-GR', { hour12: false })}.`;
+        await createNotification(booking.playerId, message);
+        await prisma.booking.update({
+            where: { id: booking.id},
+            data: {reminder24hSent: true},
+        });
+    }
+
+    //Yπενθυμιση 4ωρων
+    const bookings4h = await prisma.booking.findMany({
+        where:  { 
+            status: 'CONFIRMED',
+            reminder4hSent: false,
+            startTime: {gte: now, lte:in4h},
+        },
+        include: {court: true},
+    });
+
+    for (const booking of bookings24h) {
+        const message =`Υπενθύμιση: το ματς σου στο "${booking.court.name}" ξεκινάει σε λίγες ώρες (${booking.startTime.toLocaleString('el-GR', { hour12: false })}).`;
+        await createNotification(booking.playerId, message);
+        await prisma.booking.update({
+            where: { id: booking.id},
+            data: {reminder4hSent: true},
+        });
+    }
+    
+}
+
+export { createBooking, getAllBookings, getBookingByOwner,cancelBooking, cancelBookingAsPlayer,sendUpcomingReminders };
