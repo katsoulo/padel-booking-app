@@ -1,4 +1,5 @@
-import { createMatch, requestMatch, suggestPlayers } from '../services/match.service.js';
+import { request } from 'express';
+import { createMatch, createMatchRequest, getOpenMatchRequests, joinMatchRequest, suggestPlayers } from '../services/match.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /matches/register,καταγράφει νεο ματς και ενημερώνει ratings
@@ -27,23 +28,46 @@ async function registerMatch(req, res) {
     }
 }
 
-//Χειρίζετα Post/macthes/request o παικτης ζητα να του βρούμε αντίπαλο
-async function requestMatchHandler(req, res) {
+//Χειρίζετα Post/macthes/request-open δημιουργει νεο αιτημα για ματς
+async function createMatchRequestHandler(req, res) {
     try {
-        const playerId = req.user.userId;
-        const { courtId, requestedTime, playersNeeded } = req.body;
+        const creatorId = req.user.userId;
+        const { courtId, requestedTime, playersNeeded, durationMinutes } = req.body;
 
-        if(!courtId || !requestedTime || !playersNeeded ) {
-            return res.status(400).json({message: 'Λείπουν υποχρεωτικά πεδία (courtId, requestedTime, playersNeeded).' });
-        }
-        
-        const result = await requestMatch({ playerId, courtId, requestedTime, playersNeeded});
-        res.status(201).json(result);
-    } catch (err) {
-        handleControllerError(Error, res, 'Σφάλμα κατά την αποστολή του αιτηαματος');
+    if (!courtId || !requestedTime || !playersNeeded || !durationMinutes) {
+        return res.status(400).json({ message: 'Λείπουν υποχρεωτικά πεδία (courtId, requestedTime, playersNeeded, durationMinutes).' });
     }
 
+    const matchRequest = await createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes });
+    res.status(201).json(matchRequest);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφαλμα κατα τη δημιουργία του αιτήματος');
+    }
 }
+
+//Χειρίζεται GET/matches/open λιστα ολων των ανοιχτων αιτηματων
+async function listOpenMatchRequestsHandler(req, res) {
+    try {
+        const requests = await getOpenMatchRequests();
+        res.status(200).json(requests);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφαλμα κατα την ανάκτηση ανοιχτλων αιτηματων');
+    }
+}
+
+//Χειρίζεται Post/matches/open/:id/join ο παικτης μπαινει σε ανοιχο αιημα
+async function joinMatchRequestHandler(req, res) {
+    try {
+        const matchRequestId = parseInt(req.params.id);
+        const userId = req.user.userId;
+
+        const updated = await joinMatchRequest(matchRequestId, userId);
+        res.status(200).json(updated);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατα την συμμετοχή στο ματσ');
+    }
+}
+
     
 //Χειρίζετα GET/macthes/suggest-player προτεινει παικτες με παρομοι elo rating(+-100)
 async function suggestPlayersHandler(req, res) {
@@ -64,4 +88,4 @@ async function suggestPlayersHandler(req, res) {
 
 
 
-export { registerMatch, requestMatchHandler, suggestPlayersHandler };
+export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, suggestPlayersHandler };

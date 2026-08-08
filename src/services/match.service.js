@@ -1,6 +1,7 @@
 import  prisma  from '../config/prisma.js';
 import { calculateExpectedScore, calculateNewRating } from '../utils/elo.js';
 import { createNotification } from './notification.service.js';
+import { createBooking } from './booking.service.js';
 
 //Υπολογισμός μέσοου Rating παικτών
 function getAverageRating(players) {
@@ -111,28 +112,125 @@ async function createMatch ({ courtId, team1PlayerIds, team2PlayerIds, team1Scor
     return { match, ratingChanges: allUpdates };
 }
 
-//ένας παίκτης στελνει αίτημα στον owner να του βρει ματσ για καποια ώρα
-async function requestMatch({playerId, courtId, requestedTime, playersNeeded}) {
+//Δημιουργει ενα νεο ανοιχτο αιτημα για ματς.Ο δημιουργος μπαινει αυτοματα
+async function createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes }) {
     const court = await prisma.court.findUnique({
-        where: { id: courtId},
+        where: { id: courtId },
     });
 
-    if(!court) {
+    if (!court) {
         const error = new Error('Το γήπεδο δεν βρέθηκε');
         error.status = 404;
         throw error;
     }
 
-    const player = await prisma.user.findUnique({
-        where: { id: playerId},
+    const startTime = new Date(requestedTime);
+    const endTime = new Date(startTime.getTime() + durationMinutes * 60000);
+
+    // Χρησιμοποιουμε το createBooking - κανει ηδη ελεγχο για συγκρουσεις ωρας και στέλνει notification στον owner
+    const booking = await createBooking({ courtId, playerId: creatorId, startTime, endTime });
+
+    const matchRequest = await prisma.matchRequest.create({
+        data: {
+            courtId,
+            creatorId,
+            requestedTime: startTime,
+            durationMinutes,
+            playersNeeded,
+            bookingId: booking.id,
+            participants: {
+                create: [{ userId: creatorId }],
+            },
+        },
+        include: {
+            court: true,
+            creator: { select: { id: true, fullName: true, rating: true } },
+            participants: {
+                include: { user: { select: { id: true, fullName: true, rating: true } } },
+            },
+        },
     });
 
-    const formattedTime = new Date(requestedTime).toLocaleString('el-GR');
-    const message = `Ο παίκτης ${player.fullName} ζητά ${playersNeeded} αντίπαλο(ους) για ματς στο γήπεδο "${court.name}", στις ${formattedTime}.`;
+    return matchRequest;
+} 
 
-    await createNotification(court.ownerId, message);
+//Επιστρέφει ολα τα ανοιχτά αιτήματα, με στοιχει γηπέδου/δημιουργου/συμμετεχοντων
+async function getOpenMatchRequests() {
+    const requests = await prisma.matchRequest.findMany({
+        where: {status: 'OPEN'},
+        include: {
+            court: true,
+            creator: { select: { id:true, fullName: true, rating:  true}},
+            participants: {
+                include: { user: { select: { id: true, fullName: true, rating:true}}}
+            },
+        },
+    });
+    return requests;
+    
+}
 
-    return {message: 'Το αιτημα σου στάλθηκε με επιτυχία!'};
+//Ενας παίκτης μπαινει σε ανοιχτο αιτημα(πιανει μια απο τις ελευθερες θεσεις)
+async function joinMatchRequest(matchRequestId, userId) {
+    const matchRequest = await prisma.matchRequest.findUnique({
+        where: { id: matchRequestId},
+        include: {participants: true, court: true},
+    });
+
+    if (!matchRequest) {
+        const error = new Error('Το αίτημα δεν βρέθηκε');
+        error.status = 404;
+        throw error;
+    }
+
+    if(matchRequest.status !== 'OPEN') {
+        const error = new Error('Αυτο το αίτημα δεν δέχεται πλεον παικτες');
+        error.status = 409;
+        throw error;
+    }
+
+    const alreadyJoined = matchRequest.participants.some((p) => p.userId === userId);
+    if (alreadyJoined) {
+        const error = new Error('Εχεις ήδη μπει σε αυτό το ματς');
+        error.status = 409;
+        throw error;
+    }
+
+    const totalSpots = matchRequest.playersNeeded +1;
+    if (matchRequest.participants.length >= totalSpots) {
+        const error = new Error('Δεν υπάρχουν αλλες διαθεσιμες θέσεις');
+        error.status = 409;
+        throw error;
+    }
+
+    await prisma.matchRequestParticipant.create ({
+        data: {matchRequestId, userId},
+    });
+
+    const newParticipantCount = matchRequest.participants.length +1;
+
+    if (newParticipantCount >= totalSpots) {
+        await prisma.matchRequest.update({
+            where: { id: matchRequestId},
+            data: {status: 'FULL'},
+        });
+    }
+
+    const joiningUser = await prisma.user.findUnique({ where: { id: userId}});
+    const message = `Ο παίκτης ${joiningUser.fullName} μπήκε στο αίτημά σου για ματς στο "${matchRequest.court.name}" (${matchRequest.requestedTime.toLocaleString('el-GR', { hour12: false })}).`;
+    await createNotification(matchRequest.creatorId, message);
+
+    const updated = await prisma.matchRequest.findUnique({
+        where: {id: matchRequestId},
+        include: {
+            court: true,
+            creator: { select: { id: true, fullName: true, rating: true}},
+            participants: {
+                include: {user: { select: { id: true, fullName: true, rating: true}}},
+            },
+        },
+    });
+    return updated;
     
 }
 
@@ -162,6 +260,6 @@ async function suggestPlayers(targerRating, exludeUserId) {
 
 
 
-export { createMatch, requestMatch, suggestPlayers };
+export { createMatch, suggestPlayers, createMatchRequest, getOpenMatchRequests, joinMatchRequest};
     
 
