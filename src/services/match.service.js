@@ -13,7 +13,9 @@ function getAverageRating(players) {
 //Καθοριζει ποσους παίκτες χρειάζεται κάθε ομαδα
 //Τενις = 1 παίκτη/ομάδα, ο,τι άλλο (Padel,5x5) >= 2
 function getRequiredTeamSize(courtType) {
-    return courtType === 'TENNIS' ? 1 : 2;
+    if (courtType === 'TENNIS') return 1;
+    if (courtType === 'PADEL') return 2;
+    return null // null(Ελευθερο) ελεγχεται αλλου
 }
 
 async function createMatch ({ courtId, team1PlayerIds, team2PlayerIds, team1Score, team2Score }) {
@@ -30,37 +32,48 @@ async function createMatch ({ courtId, team1PlayerIds, team2PlayerIds, team1Scor
 
     const requiredTeamSize = getRequiredTeamSize(court.type);
 
-    if (team1PlayerIds.length !== requiredTeamSize || team2PlayerIds.length !== requiredTeamSize) {
-        const error = new Error(
-            `Για γήπεδο τύπου "${court.type}" κάθε ομάδα πρέπει να έχει ${requiredTeamSize} παίκτη${requiredTeamSize > 1 ? 'ές' : ''}.`
-        );
-        error.status = 400;
-        throw error;
+    if (requiredTeamSize !== null) {
+    // TENNIS ή PADEL - σταθερό μέγεθος ομάδας
+        if (team1PlayerIds.length !== requiredTeamSize || team2PlayerIds.length !== requiredTeamSize) {
+            const error = new Error(
+                `Για γήπεδο τύπου "${court.type}" κάθε ομάδα πρέπει να έχει ${requiredTeamSize} παίκτη${requiredTeamSize > 1 ? 'ές' : ''}.`
+            );
+            error.status = 400;
+            throw error;
+        }
+    } else {
+        // Ελεύθερο μέγεθος (π.χ. 5X5) - αρκεί τουλάχιστον 1 παίκτης ανά ομάδα
+        // Το ότι έχουν ΙΣΟ αριθμό ελέγχεται ήδη στον controller
+        if (team1PlayerIds.length < 1 || team2PlayerIds.length < 1) {
+            const error = new Error('Κάθε ομάδα χρειάζεται τουλάχιστον 1 παίκτη');
+            error.status = 400;
+            throw error;
+        }
     }
     
-    //Παίρνουμε τα τρέχοντα δεδομένα (rating) όλων των παικτών, πριν αλλάξει τίποτα
+    //Παιρνουμε τα δεδομενα (rating) ολων των παικτων, πριν αλλαξει τίποτα
     const team1Players = await prisma.user.findMany({
         where: { id: { in: team1PlayerIds}},
     });
     const team2Players = await prisma.user.findMany({
         where: { id: { in: team2PlayerIds} },
     });
-    //Υπολογίζουμε το μέσο rating κάθε ομάδας
+    //Υπολογιζουμε το μεσο rating κάθε ομααδας
     const team1AvgRating = getAverageRating(team1Players);
     const team2AvgRating = getAverageRating(team2Players);
 
-     //Ποια ομάδα κέρδισε; (1 ή 2)
+     //Ποια ομαδα κερδισε; (1 ή 2)
     const winningTeam = team1Score > team2Score ? 1 : 2;
     
-    //Υπολογίζουμε τα αναμενόμενα σκορ κάθε ομάδας, με βάση τη διαφορά rating
+    //Υπολογιζουμε τα αναμενομενα σκορ καθε ομαδας με βαση τη διαφορα των rating
     const team1Expected = calculateExpectedScore(team1AvgRating, team2AvgRating);
     const team2Expected = calculateExpectedScore(team2AvgRating, team1AvgRating);
 
-    //Το αποτέλεσμα του ματς: 1 αν κέρδισε η ομάδα, 0 αν έχασε
+    //Το αποτελεσμα του ματς: 1 αν κέρδισε η ομάδα, 0 αν έχασε
     const team1ActualScore = winningTeam === 1 ? 1 : 0;
     const team2ActualScore = winningTeam === 2 ? 1 : 0; 
 
-    //Υπολογίζουμε το νέο rating για κάθε παίκτη ξεχωριστά 
+    //Υπολογιζουμε το νεο rating για καθε παικτη ξεχωριστα 
     //Βαση του δικου του rating
     const team1Updates = team1Players.map((player) =>({
         userId: player.id,
@@ -77,7 +90,7 @@ async function createMatch ({ courtId, team1PlayerIds, team2PlayerIds, team1Scor
 
     const allUpdates = [...team1Updates, ...team2Updates];
 
-    //Ενημερώνουμε το rating κάθε παίκτη στη βάση
+    //Ενημερ'ωνουμε το rating κάθε παικτη στη βάση
     for (const update of allUpdates) {
         await prisma.user.update({
             where: {id:update.userId},

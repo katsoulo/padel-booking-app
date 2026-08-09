@@ -1,4 +1,4 @@
-import { createBooking, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer } from '../services/booking.service.js';
+import { createBooking, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer, getRecentBookingsForOwner } from '../services/booking.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /bookings/register..Δημιουργια νεας κρατησης
@@ -40,6 +40,16 @@ async function listMyCourtBookings(req, res) {
         handleControllerError(err,res, 'Σφαλμα στην ανάκτησ κρατήσεων.');
     }
 }
+//Χειριζεται GET/bookings/recent-for-owner προσφατα ματσ(<=48ωρρων) για πιο ευκοολη καταγραφη
+async function listRecentBookingsForOwner(req, res) {
+    try {
+        const ownerId = req.user.userId;
+        const bookings = await getRecentBookingsForOwner(ownerId);
+        res.status(200).json(bookings); 
+    } catch (err) {
+        handleControllerError(err, res, 'Σφαλμα κατα την ανάκτηση προσφατων ματς');
+    }
+}
 
 //Χειριζεται PATCH/bookings/:id/cancel ακυρώνει μια κράτηση 
 async function cancelBookingHandler(req, res) {
@@ -69,4 +79,4 @@ async function cancelMyBookingHandler(req, res) {
     
 }
 
-export { registerBooking, listBookings, listMyCourtBookings, cancelBookingHandler, cancelMyBookingHandler };
+export { registerBooking, listBookings, listMyCourtBookings, listRecentBookingsForOwner, cancelBookingHandler, cancelMyBookingHandler };

@@ -40,7 +40,7 @@ async function createBooking({ courtId, playerId, startTime, endTime }) {
     return booking;
 }
 
-//παίρνω ολςε τις κρατήσεις και πληροφορίες για παικτη 
+//παίρνω ολςε τις κρατήσεις και πληροφοριες για παικτη 
 async function getAllBookings() {
     const bookings = await prisma.booking.findMany({
         include: {
@@ -54,7 +54,7 @@ async function getAllBookings() {
 }
 
 
-//Επιστρεφι τις κρατήσεις στα γήπεδα ενός συγκεκριμένου ιδιοκτήτη
+//Επιστρεφι τις κρατησεις στα γήπεδα ενος συγκεκριμενου ιδιοκτητη
 async function getBookingByOwner(ownerId) {
     const bookings = await prisma.booking.findMany({
         where: {
@@ -79,6 +79,32 @@ async function getBookingByOwner(ownerId) {
     return bookings;
 }
 
+//Επιστρεφει τι προσφατες (<=48ωρων) κρατησεις στα γηπεδα του owener για καταγραφη αποτελεσματος
+async function getRecentBookingsForOwner(ownerId) {
+    const now = new Date();
+    const past48h = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+
+    const bookings = await prisma.booking.findMany({
+        where: {
+            court: {ownerId},
+            status: 'CONFIRMED',
+            endTime: { gte: past48h, lte: now}
+        },
+        include: {
+            court: true,
+            player: { select: { id: true, fullName: true, rating: true}},
+            matchRequest: {
+                include: {
+                    participants: {
+                        include: { user: { select: { id: true, fullName: true, rating: true}}},
+                    },
+                },
+            },
+        },
+        orderBy: {endTime: 'desc'},
+    });
+    return bookings;
+}
 //Ακυρώνει μια κρατηση σε γήπεδο του συγκεκριμένου owner
 async function cancelBooking(bookingId, ownerId) {
     //βρίσκουμε την κράτηση, μαζί με το γήπεδο
@@ -186,4 +212,4 @@ async function sendUpcomingReminders() {
     
 }
 
-export { createBooking, getAllBookings, getBookingByOwner,cancelBooking, cancelBookingAsPlayer,sendUpcomingReminders };
+export { createBooking, getAllBookings, getBookingByOwner, getRecentBookingsForOwner,cancelBooking, cancelBookingAsPlayer,sendUpcomingReminders };
