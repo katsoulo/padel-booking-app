@@ -1,5 +1,5 @@
 import { request } from 'express';
-import { createMatch, createMatchRequest, getOpenMatchRequests, joinMatchRequest, suggestPlayers } from '../services/match.service.js';
+import { createMatch, createMatchRequest, addPlayerToMatchRequest, getOpenMatchRequests, joinMatchRequest, suggestPlayers, getMyJoinedMatchRequests, leaveMatchRequest } from '../services/match.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /matches/register,καταγράφει νεο ματς και ενημερώνει ratings
@@ -68,7 +68,50 @@ async function joinMatchRequestHandler(req, res) {
     }
 }
 
+//Χειριζεται GET /matches/my-joined αιτηματα στα οποια συμμετεχει ο χρηστης
+async function listMyJoinedMatchRequestsHandler(req, res) {
+    try {
+        const userId = req.user.userId;
+        const requests = await getMyJoinedMatchRequests(userId);
+        res.status(200).json(requests);
+    } catch (err) {
+        handleControllerError(err, res, "Σφάλμα κατα την ανάκτηση των ματς σου");
+    }
     
+} 
+
+//Χειριζεται POST/matches/open/:id/add-player ο OWNER προσθετει χειροκινητα εναν παικτη
+async function addPlayerToMatchRequestHandler(req, res) {
+    try {
+        const matchRequestId = parseInt(req.params.id);
+        const ownerId = req.user.userId;
+        const { userId} = req.body;
+
+        if (!userId) {
+            return res.status(400).jsin({message: 'Λείπει το πειδιο userId'});
+        }
+
+        const updated = await addPlayerToMatchRequest(matchRequestId, ownerId, userId);
+        res.status(200).json(updated);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφαλμα κατα την προσθήκη παίκτη');
+    }
+    
+}
+
+//Χειρiζεται POST/matches/open/:id/leave ο παικτης αποχωρει απο ματς στο οποιο ειχε μπει
+async function leaveMatchRequestHandler(req, res) {
+    try {
+        const matchRequestId = parseInt(req.params.id);
+        const userId = req.user.userId;
+
+        const result = await leaveMatchRequest(matchRequestId, userId);
+        res.status(200).json(result);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατα την αποχώρηση');
+    }
+}
+
 //Χειρίζετα GET/macthes/suggest-player προτεινει παικτες με παρομοι elo rating(+-100)
 async function suggestPlayersHandler(req, res) {
     try {
@@ -88,4 +131,4 @@ async function suggestPlayersHandler(req, res) {
 
 
 
-export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, suggestPlayersHandler };
+export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, addPlayerToMatchRequestHandler, listMyJoinedMatchRequestsHandler,suggestPlayersHandler, leaveMatchRequestHandler };

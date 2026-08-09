@@ -67,6 +67,13 @@ async function getBookingByOwner(ownerId) {
             player: {
                 select: { id:true, fullName: true,email: true},
             },
+            matchRequest: {
+                include: {
+                    participants: {
+                        include: { user: {select: { id:true, fullName: true, rating: true}}},
+                    },
+                },
+            },
         },
     });;
     return bookings;
@@ -168,7 +175,7 @@ async function sendUpcomingReminders() {
         include: {court: true},
     });
 
-    for (const booking of bookings24h) {
+    for (const booking of bookings4h) {
         const message =`Υπενθύμιση: το ματς σου στο "${booking.court.name}" ξεκινάει σε λίγες ώρες (${booking.startTime.toLocaleString('el-GR', { hour12: false })}).`;
         await createNotification(booking.playerId, message);
         await prisma.booking.update({
