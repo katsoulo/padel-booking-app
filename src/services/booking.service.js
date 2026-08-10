@@ -165,6 +165,63 @@ async function cancelBookingAsPlayer(bookingId, playerId) {
     return updatedBooking;
 }
 
+//Διαγραφει οριστικά μια ακυρωμενη κράτηση σε γήπεδο του συγκεκριμενου owner
+async function deleteBooking(bookingId, ownerId) {
+    const booking = await prisma.booking.findUnique({
+        where: {id: bookingId},
+        include: {court: true},
+    });
+
+    if (!booking) {
+        const error = new Error('Η κράτηση δεν βρέθηκε!');
+        error.status = 404;
+        throw error;
+    }
+
+    if (booking.court.ownerId !== ownerId) {
+        const error = new Error('Δεν έχεις δικαίωμα να διαγράψεις αυτή τη κράτηση!');
+        error.status = 403;
+        throw error;
+    }
+
+    if (booking.status !== 'CANCELLED') {
+        const error = new Error('Μόνο ακυρωμένες κρατήσεις μπορούν να διαγραφούν!');
+        error.status = 400;
+        throw error;
+    }
+
+    await prisma.booking.delete({ where: { id: bookingId } });
+
+    return { message: 'Η κράτηση διαγράφηκε' };
+}
+
+//Διαγράφει οριστικά μια ολοκληρωμένη κράτηση του συνδεδεμένου παίκτη
+async function deleteBookingAsPlayer(bookingId, playerId) {
+    const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+
+    if (!booking) {
+        const error = new Error('Η κράτηση δεν βρέθηκε!');
+        error.status = 404;
+        throw error;
+    }
+
+    if (booking.playerId !== playerId) {
+        const error = new Error('Δεν έχεις δικαίωμα να διαγράψεις αυτή τη κράτηση!');
+        error.status = 403;
+        throw error;
+    }
+
+    const isPast = new Date(booking.endTime || booking.startTime) < new Date();
+    if (!isPast) {
+        const error = new Error('Μόνο ολοκληρωμένες κρατήσεις μπορούν να διαγραφούν!');
+        error.status = 400;
+        throw error;
+    }
+
+    await prisma.booking.delete({ where: { id: bookingId } });
+    return { message: 'Η κράτηση διαγράφηκε' };
+}
+
 //Ελεγχος όλων των ενεργων κρατησεων
 //στελνει υπενθυμιση 24 ωρες πριν, και ξανα 4 ωρες πριν το ματσ
 async function sendUpcomingReminders() {
@@ -212,4 +269,4 @@ async function sendUpcomingReminders() {
     
 }
 
-export { createBooking, getAllBookings, getBookingByOwner, getRecentBookingsForOwner,cancelBooking, cancelBookingAsPlayer,sendUpcomingReminders };
+export { createBooking, getAllBookings, getBookingByOwner, getRecentBookingsForOwner,cancelBooking, cancelBookingAsPlayer,sendUpcomingReminders, deleteBooking, deleteBookingAsPlayer };

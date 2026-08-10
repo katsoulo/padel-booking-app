@@ -1,4 +1,4 @@
-import { createBooking, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer, getRecentBookingsForOwner } from '../services/booking.service.js';
+import { createBooking, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer, getRecentBookingsForOwner, deleteBooking, deleteBookingAsPlayer } from '../services/booking.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /bookings/register..Δημιουργια νεας κρατησης
@@ -79,4 +79,30 @@ async function cancelMyBookingHandler(req, res) {
     
 }
 
-export { registerBooking, listBookings, listMyCourtBookings, listRecentBookingsForOwner, cancelBookingHandler, cancelMyBookingHandler };
+//Χειριζεται DELETE/bookings/:id διαγράφει οριστικα μια ακυρωμενη κράτηση απο το ιστορικό
+async function deleteBookingHandler(req, res) {
+    try {
+        const bookingId = parseInt(req.params.id);
+        const ownerId = req.user.userId;
+
+        const result = await deleteBooking(bookingId, ownerId);
+        res.status(200).json(result);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά τη διαγραφή της κράτησης');
+    }
+}
+
+//Χειριζεται DELETE/bookings/:id/my-booking ο player διαγράφει οριστικά μια ολοκληρωμένη δική του κράτηση
+async function deleteMyBookingHandler(req, res) {
+    try {
+        const bookingId = parseInt(req.params.id);
+        const playerId = req.user.userId;
+
+        const result = await deleteBookingAsPlayer(bookingId, playerId);
+        res.status(200).json(result);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά τη διαγραφή της κράτησης');
+    }
+}
+
+export { registerBooking, listBookings, listMyCourtBookings, listRecentBookingsForOwner, cancelBookingHandler, cancelMyBookingHandler, deleteBookingHandler,deleteMyBookingHandler };

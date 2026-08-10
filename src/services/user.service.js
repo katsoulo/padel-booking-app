@@ -76,4 +76,22 @@ async function getUserStats(userId) {
     return {totalMatches, wins, losses, winRate};
 }
 
-  export { getAllUsers, getMatchesByUser, getLeaderboard,getUserStats };
+//Επιστρεφει βασικα στοιχεια ενος χρηστη για προβολη προφιλ
+async function getUserById(userId) {
+    const user = await prisma.user.findUnique({
+        where: { id: userId},
+        select: {
+            id: true,
+            fullName: true,
+            role: true,
+            rating: true,
+            createdAt: true
+        },
+    });
+
+    return user;
+}
+
+
+
+  export { getAllUsers, getMatchesByUser, getLeaderboard,getUserStats, getUserById };

@@ -1,4 +1,4 @@
-import { getAllUsers, getMatchesByUser, getLeaderboard, getUserStats } from "../services/user.service.js";
+import { getAllUsers, getMatchesByUser, getLeaderboard, getUserStats, getUserById } from "../services/user.service.js";
 import { handleControllerError } from "../utils/errorHandler.js";
 
 // Επιστροφή λίστας όλων των χρηστών, χωρίς τα password
@@ -43,6 +43,40 @@ async function getMyStats(req,res) {
   }  
 }
 
+//Χειριζεται GET/users/:id βασικα στοιχεια ενος συγκεκριμενου παικτη
+async function getUserByIdHandler(req, res) {
+  try{
+    const userId = parseInt(req.params.id);
+    const user = await getUserById(userId);
+    if (!user) {
+      return res.status(404).json({ message: 'Ο χρηστης δεν βρέθηκε'});
+    }
+    res.status(200).json(user);
+  } catch (error) {
+    handleControllerError(error, res, 'Σφάλμα ανακτησης στοιχείων χρηστη');
+  }
+}
 
+//Χεριζεται Get/users/;id/stats στατιστικα συγκεκριμενο παικτη
+async function getUserStatsByIdHandler(req, res) {
+  try {
+    const userId = parseInt(req.params.id);
+    const stats = await getUserStats(userId);
+    res.status(200).json(stats);
+  } catch (error) {
+    handleControllerError (error, res, 'Σφαλμα ανάκτησης στατιστικών');
+  }
+}
 
-export { getUsers, getMyMatches, getLeaderboardHandler, getMyStats };
+//Χειριζεται GET/users/:id/matches ιστορικο συγκεκριμενου παικτη
+async function getUserMatchesByIdHandler(req, res) {
+  try {
+    const userId = parseInt(req.params.id);
+    const matches = await getMatchesByUser(userId);
+    res.status(200).json(matches);
+  } catch (error) {
+    handleControllerError(error, res, 'Σφαλμα ανάκτησης ιστορικου');
+  }
+}
+
+export { getUsers, getMyMatches, getLeaderboardHandler, getMyStats, getUserByIdHandler, getUserStatsByIdHandler, getUserMatchesByIdHandler };
