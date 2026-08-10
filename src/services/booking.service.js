@@ -47,6 +47,13 @@ async function getAllBookings() {
             court: true,
             player: {
                 select: {   id: true, fullName: true, email: true },
+            },
+            matchRequest: {
+                include: {
+                    participants: {
+                        include: { user: { select: { id:true, fullName: true, rating: true}}},
+                    }
+                }
             }
         },
     }); 
