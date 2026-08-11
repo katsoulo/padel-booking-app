@@ -6,6 +6,7 @@ const router = express.Router();
 
 //Tο path συνδυαζεται με το '/matches' prefix από το index.js
 //Τελικό URL:POST /matches/register
+router.post('/register', requireAuth, requireRole('OWNER'), registerMatch);
 router.post('/request-open', requireAuth, createMatchRequestHandler);
 router.get('/open', requireAuth, listOpenMatchRequestsHandler);
 router.post('/open/:id/join', requireAuth, joinMatchRequestHandler);

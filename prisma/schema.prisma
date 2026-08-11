@@ -93,8 +93,9 @@ model MatchParticipants {
     id                      Int         @id     @default(autoincrement())
     matchId                 Int
     match                   Match       @relation(fields: [matchId], references: [id])
-    userId                  Int
-    user                    User        @relation(fields: [userId], references: [id])
+    userId                  Int?
+    user                    User?        @relation(fields: [userId], references: [id])
+    guestName               String?     //Για παίκτς χωρις λογαριασμο-ειτε userId ειτε guestName ποτε και τα δυο
     team                    Int         //1 ή 2 - σε ποια ομάδα ήταν αυτός ο παίκτης, ΣΕ ΑΥΤΟ το συγκεκριμένο ματς
 
     @@unique([matchId, userId])         //ένας παίκτης δεν μπορεί να εμφανίζεται 2 φορές στο ίδιο ματς
