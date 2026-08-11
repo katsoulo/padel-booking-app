@@ -139,6 +139,12 @@ async function createMatchRequest({ creatorId, courtId, requestedTime, playersNe
 
     const startTime = new Date(requestedTime);
     const endTime = new Date(startTime.getTime() + durationMinutes * 60000);
+    const twoHoursFromNow = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    if (startTime < twoHoursFromNow) {
+        const error = new Error('Το αίτημα πρέπει να είναι τουλάχιστον 2 ώρες από τώρα, για να προλάβουμε να σου βρούμε παίκτες');
+        error.status = 400;
+        throw error;
+    }
 
     // Χρησιμοποιουμε το createBooking - κανει ηδη ελεγχο για συγκρουσεις ωρας και στέλνει notification στον owner
     const booking = await createBooking({ courtId, playerId: creatorId, startTime, endTime });

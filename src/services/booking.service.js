@@ -6,6 +6,13 @@ async function createBooking({ courtId, playerId, startTime, endTime }) {
     const start = new Date(startTime);
     const end = new Date(endTime);
 
+    //Ελεγχος για κρατηση πως ειναι σωστη χρονικα
+    if (start < new Date()) {
+        const error = new Error('Δεν μπορείς να κάνεις κράτηση για ώρα που έχει ήδη περάσει');
+        error.status = 400;
+        throw error;
+    }
+
     //Ελεγχος για ύπαρξη κρατησης στο γηπεδο που θέλουμε να κλείσουμε
     const conflictingBooking = await prisma.booking.findFirst({
         where: {
