@@ -144,7 +144,7 @@ async function createMatchRequest({ creatorId, courtId, requestedTime, playersNe
     const booking = await createBooking({ courtId, playerId: creatorId, startTime, endTime });
     const creator = await prisma.user.findUnique({ where: { id: creatorId } });
     const requestMessage = `Ο παίκτης ${creator.fullName} ζητά ${playersNeeded} ακόμα παίκτη${playersNeeded > 1 ? 'ές' : ''} για ματς στο "${court.name}" (${startTime.toLocaleString('el-GR', { hour12: false })}).`;
-    await createNotification(court.ownerId, requestMessage);
+    await createNotification(court.ownerId, requestMessage, booking.id);
     
     const matchRequest = await prisma.matchRequest.create({
         data: {
@@ -235,9 +235,9 @@ async function joinMatchRequest(matchRequestId, userId) {
     
     const joiningUser = await prisma.user.findUnique({ where: { id: userId } });
     const message = `Ο παίκτης ${joiningUser.fullName} μπήκε στο ματς στο "${matchRequest.court.name}" (${matchRequest.requestedTime.toLocaleString('el-GR', { hour12: false })}).`;
-    await createNotification(matchRequest.creatorId, message);
+    await createNotification(matchRequest.creatorId, message, matchRequest.bookingId);
     if (matchRequest.court.ownerId !== matchRequest.creatorId) {
-        await createNotification(matchRequest.court.ownerId, message);
+        await createNotification(matchRequest.court.ownerId, message, matchRequest.bookingId);
     }
 
     const updated = await prisma.matchRequest.findUnique({
@@ -302,7 +302,7 @@ async function addPlayerToMatchRequest(matchRequestId, ownerId, userId) {
 
     //Ενημερώνουμε τον παίκτη οτι ο owner τον πρόσθεσε
     const message = `Ο ιδιοκτήτης σε πρόσθεσε στο ματς στο "${matchRequest.court.name}" (${matchRequest.requestedTime.toLocaleString('el-GR', { hour12: false })}).`;
-    await createNotification(userId, message);
+    await createNotification(userId, message, matchRequest.bookingId);
 
     const updated = await prisma.matchRequest.findUnique({
         where: { id: matchRequestId},
@@ -379,11 +379,11 @@ async function leaveMatchRequest(matchRequestId, userId) {
     const message = `Ο παίκτης ${leavingUser.fullName} αποχώρησε από το ματς στο "${matchRequest.court.name}" (${matchRequest.requestedTime.toLocaleString('el-GR', { hour12: false })}).`;
     
     //Ειδοποιουμε τον δημιουργο του αιτηματος
-    await createNotification(matchRequest.creatorId, message);
+    await createNotification(matchRequest.creatorId, message, matchRequest.bookingId);
 
     //Ειδοποιουμε και τον OWNER του γηπεδου(αν ειναι διαφορετικο ατομο απο τον δημιουργο)
     if (matchRequest.court.ownerId !== matchRequest.creatorId){
-        await createNotification(matchRequest.court.ownerId, message);
+        await createNotification(matchRequest.court.ownerId, message, matchRequest.bookingId);
     }
     return {message : 'Αποχωρησες επιυχώς'};
 }

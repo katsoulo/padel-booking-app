@@ -65,14 +65,15 @@ model Booking {
 
     reminder24hSent         Boolean     @default(false)
     reminder4hSent          Boolean     @default(false)
+    notifications           Notification[]
     
     playerId                Int
     player                  User        @relation(fields: [playerId], references: [id])
 
     courtId                 Int
     court                   Court       @relation(fields: [courtId], references: [id])
-
-    matchRequest             MatchRequest?
+    
+    matchRequest            MatchRequest?
 }
 
 model Match {
@@ -105,6 +106,9 @@ model Notification {
     message                 String
     isRead                  Boolean     @default(false)
     createdAt               DateTime    @default(now())
+
+    bookingId               Int?
+    booking                 Booking?    @relation(fields: [bookingId], references:[id])
 
     user                    User        @relation(fields: [userId], references: [id])
 }
