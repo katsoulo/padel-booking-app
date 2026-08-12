@@ -102,7 +102,8 @@ async function getRecentBookingsForOwner(ownerId) {
         where: {
             court: {ownerId},
             status: 'CONFIRMED',
-            endTime: { gte: past48h, lte: now}
+            endTime: { gte: past48h, lte: now},
+            match: null,
         },
         include: {
             court: true,

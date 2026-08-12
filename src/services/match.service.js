@@ -18,23 +18,23 @@ function getRequiredTeamSize(courtType) {
     return null // null(Ελευθερο) ελεγχεται αλλου
 }
 
-async function createMatch ({ courtId, team1PlayerIds, team2PlayerIds, team1Score, team2Score }) {
-    //Βρίσκουμε το γήπεδο,για να μάθουμε τι σπορ θέλει να παίξει
+async function createMatch({ courtId, matchType, bookingId, team1Players, team2Players, team1Score, team2Score }) {
+    //Βρίσκουμε το γήπεδο, για να μάθουμε τι σπορ θέλει να παίξει
     const court = await prisma.court.findUnique({
-        where: {id: courtId},
+        where: { id: courtId },
     });
 
-    if(!court) {
+    if (!court) {
         const error = new Error('To γήπεδο δεν βρέθηκε');
         error.status = 404;
-        throw error;        
+        throw error;
     }
 
     const requiredTeamSize = getRequiredTeamSize(court.type);
 
     if (requiredTeamSize !== null) {
-    // TENNIS ή PADEL - σταθερό μέγεθος ομάδας
-        if (team1PlayerIds.length !== requiredTeamSize || team2PlayerIds.length !== requiredTeamSize) {
+        // TENNIS ή PADEL - σταθερό μέγεθος ομάδας
+        if (team1Players.length !== requiredTeamSize || team2Players.length !== requiredTeamSize) {
             const error = new Error(
                 `Για γήπεδο τύπου "${court.type}" κάθε ομάδα πρέπει να έχει ${requiredTeamSize} παίκτη${requiredTeamSize > 1 ? 'ές' : ''}.`
             );
@@ -43,72 +43,77 @@ async function createMatch ({ courtId, team1PlayerIds, team2PlayerIds, team1Scor
         }
     } else {
         // Ελεύθερο μέγεθος (π.χ. 5X5) - αρκεί τουλάχιστον 1 παίκτης ανά ομάδα
-        // Το ότι έχουν ΙΣΟ αριθμό ελέγχεται ήδη στον controller
-        if (team1PlayerIds.length < 1 || team2PlayerIds.length < 1) {
+        if (team1Players.length < 1 || team2Players.length < 1) {
             const error = new Error('Κάθε ομάδα χρειάζεται τουλάχιστον 1 παίκτη');
             error.status = 400;
             throw error;
         }
     }
-    
-    //Παιρνουμε τα δεδομενα (rating) ολων των παικτων, πριν αλλαξει τίποτα
-    const team1Players = await prisma.user.findMany({
-        where: { id: { in: team1PlayerIds}},
-    });
-    const team2Players = await prisma.user.findMany({
-        where: { id: { in: team2PlayerIds} },
-    });
-    //Υπολογιζουμε το μεσο rating κάθε ομααδας
-    const team1AvgRating = getAverageRating(team1Players);
-    const team2AvgRating = getAverageRating(team2Players);
 
-     //Ποια ομαδα κερδισε; (1 ή 2)
-    const winningTeam = team1Score > team2Score ? 1 : 2;
-    
-    //Υπολογιζουμε τα αναμενομενα σκορ καθε ομαδας με βαση τη διαφορα των rating
-    const team1Expected = calculateExpectedScore(team1AvgRating, team2AvgRating);
-    const team2Expected = calculateExpectedScore(team2AvgRating, team1AvgRating);
-
-    //Το αποτελεσμα του ματς: 1 αν κέρδισε η ομάδα, 0 αν έχασε
-    const team1ActualScore = winningTeam === 1 ? 1 : 0;
-    const team2ActualScore = winningTeam === 2 ? 1 : 0; 
-
-    //Υπολογιζουμε το νεο rating για καθε παικτη ξεχωριστα 
-    //Βαση του δικου του rating
-    const team1Updates = team1Players.map((player) =>({
-        userId: player.id,
-        oldRating: player.rating,
-        newRating: calculateNewRating(player.rating, team1Expected, team1ActualScore),
-    }));
-
-    const team2Updates = team2Players.map((player) =>({
-        userId: player.id,
-        oldRating: player.rating,
-        newRating: calculateNewRating(player.rating, team2Expected, team2ActualScore),
-
-    }));
-
-    const allUpdates = [...team1Updates, ...team2Updates];
-
-    //Ενημερ'ωνουμε το rating κάθε παικτη στη βάση
-    for (const update of allUpdates) {
-        await prisma.user.update({
-            where: {id:update.userId},
-            data: { rating: update.newRating },
-        });
+    // Στα COMPETITIVE ματς, ΟΛΟΙ πρέπει να είναι εγγεγραμμένοι χρήστες (καμία guest θέση)
+    if (matchType === 'COMPETITIVE') {
+        const allRegistered = [...team1Players, ...team2Players].every((p) => p.userId);
+        if (!allRegistered) {
+            const error = new Error('Στα ανταγωνιστικά ματς όλοι οι παίκτες πρέπει να είναι εγγεγραμμένοι χρήστες');
+            error.status = 400;
+            throw error;
+        }
     }
 
-      //Δημιουργούμε το Match, μαζί με τους παικτες
-      //4 για padel, 2 για τενις
-      const match = await prisma.match.create({
+    const winningTeam = team1Score > team2Score ? 1 : 2;
+    let allUpdates = [];
+
+    // Το elo ενημερώνεται ΜΟΝΟ σε competitive ματς (τα φιλικά δεν αγγίζουν rating)
+    if (matchType === 'COMPETITIVE') {
+        const team1Ids = team1Players.map((p) => p.userId);
+        const team2Ids = team2Players.map((p) => p.userId);
+
+        const team1PlayersData = await prisma.user.findMany({ where: { id: { in: team1Ids } } });
+        const team2PlayersData = await prisma.user.findMany({ where: { id: { in: team2Ids } } });
+
+        const team1AvgRating = getAverageRating(team1PlayersData);
+        const team2AvgRating = getAverageRating(team2PlayersData);
+
+        const team1Expected = calculateExpectedScore(team1AvgRating, team2AvgRating);
+        const team2Expected = calculateExpectedScore(team2AvgRating, team1AvgRating);
+
+        const team1ActualScore = winningTeam === 1 ? 1 : 0;
+        const team2ActualScore = winningTeam === 2 ? 1 : 0;
+
+        const team1Updates = team1PlayersData.map((player) => ({
+            userId: player.id,
+            oldRating: player.rating,
+            newRating: calculateNewRating(player.rating, team1Expected, team1ActualScore),
+        }));
+        const team2Updates = team2PlayersData.map((player) => ({
+            userId: player.id,
+            oldRating: player.rating,
+            newRating: calculateNewRating(player.rating, team2Expected, team2ActualScore),
+        }));
+
+        allUpdates = [...team1Updates, ...team2Updates];
+
+        //Ενημερώνουμε το rating κάθε παίκτη στη βάση
+        for (const update of allUpdates) {
+            await prisma.user.update({
+                where: { id: update.userId },
+                data: { rating: update.newRating },
+            });
+        }
+    }
+
+    //Δημιουργούμε το Match, μαζί με τους παίκτες (registered ή guest)
+    const match = await prisma.match.create({
         data: {
+            matchType,
+            bookingId: bookingId,
             team1Score,
             team2Score,
             winningTeam,
             participants: {
                 create: [
-                    ...team1PlayerIds.map((userId) => ({ userId, team: 1})),
-                    ...team2PlayerIds.map((userId) => ({ userId, team: 2})),
+                    ...team1Players.map((p) => ({ userId: p.userId || null, guestName: p.guestName || null, team: 1 })),
+                    ...team2Players.map((p) => ({ userId: p.userId || null, guestName: p.guestName || null, team: 2 })),
                 ],
             },
         },
@@ -116,12 +121,13 @@ async function createMatch ({ courtId, team1PlayerIds, team2PlayerIds, team1Scor
             participants: {
                 include: {
                     user: {
-                        select: {id: true, fullName: true, rating: true },
+                        select: { id: true, fullName: true, rating: true },
                     },
                 },
             },
         },
-      });
+    });
+
     return { match, ratingChanges: allUpdates };
 }
 
@@ -175,7 +181,6 @@ async function createMatchRequest({ creatorId, courtId, requestedTime, playersNe
 
     return matchRequest;
 } 
-
 //Επιστρέφει ολα τα ανοιχτά αιτήματα, με στοιχει γηπέδου/δημιουργου/συμμετεχοντων
 async function getOpenMatchRequests() {
     const requests = await prisma.matchRequest.findMany({
@@ -419,7 +424,7 @@ async function suggestPlayers(targerRating, exludeUserId) {
 }
 
 
-
-export { createMatch, suggestPlayers, createMatchRequest, getOpenMatchRequests, joinMatchRequest, addPlayerToMatchRequest, getMyJoinedMatchRequests, leaveMatchRequest};
+ //createMatchRequest
+export { createMatch, createMatchRequest, suggestPlayers, getOpenMatchRequests, joinMatchRequest, addPlayerToMatchRequest, getMyJoinedMatchRequests, leaveMatchRequest};
     
 

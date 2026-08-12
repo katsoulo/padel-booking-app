@@ -74,6 +74,7 @@ model Booking {
     court                   Court       @relation(fields: [courtId], references: [id])
     
     matchRequest            MatchRequest?
+    match                   Match?
 }
 
 model Match {
@@ -84,6 +85,9 @@ model Match {
     team2Score              Int
     winningTeam             Int
 
+    matchType               String      @default("COMPETITIVE") //COMPETITIVE | FRIENDLY
+    bookingId               Int?        @unique      
+    booking                 Booking?    @relation(fields: [bookingId], references: [id])  
     participants            MatchParticipants[]  //οι πάικτες που παίξανε
 
 }
