@@ -146,6 +146,12 @@ async function cancelBooking(bookingId, ownerId) {
         data: { status: 'CANCELLED'},
     });
 
+    //Αν υπαρχει συνδεδεμενο matchRequest, το ακυρωνουμε κι αυτο ωστε να μην μενει "ορφανο" και ανοιχτο
+    await prisma.matchRequest.updateMany({
+        where: { bookingId, status: { in: ['OPEN', 'FULL'] } },
+        data: { status: 'CANCELLED' },
+    });
+
     return updatedBooking;
 }
 
@@ -171,6 +177,12 @@ async function cancelBookingAsPlayer(bookingId, playerId) {
     const updatedBooking = await prisma.booking.update({
         where: { id: bookingId},
         data: { status: 'CANCELLED'},
+    });
+    
+    //Αν υπαρχει συνδεδεμενο matchRequest, το ακυρωνουμε κι αυτο ωστε να μην μενει "ορφανο" και ανοιχτο
+    await prisma.matchRequest.updateMany({
+        where: { bookingId, status: { in: ['OPEN', 'FULL'] } },
+        data: { status: 'CANCELLED' },
     });
 
     //Ειδοποίηση ΟWNER πως ακυρώθηκε η κρατηση(notification)

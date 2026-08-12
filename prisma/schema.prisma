@@ -126,6 +126,7 @@ model MatchRequest {
     status                  String      @default("OPEN")  //OPEN ||FULL ||CANCELLED
     createdAt               DateTime    @default(now())
     durationMinutes         Int         @default(60)
+    isFriendlyMatchRequest   Boolean     @default(false)
     bookingId               Int?        @unique
     booking                 Booking?    @relation(fields: [bookingId], references: [id])
     

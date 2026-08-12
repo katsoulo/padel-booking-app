@@ -132,7 +132,7 @@ async function createMatch({ courtId, matchType, bookingId, team1Players, team2P
 }
 
 //Δημιουργει ενα νεο ανοιχτο αιτημα για ματς.Ο δημιουργος μπαινει αυτοματα
-async function createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes }) {
+async function createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes, isFriendlyMatchRequest }) {
     const court = await prisma.court.findUnique({
         where: { id: courtId },
     });
@@ -143,6 +143,7 @@ async function createMatchRequest({ creatorId, courtId, requestedTime, playersNe
         throw error;
     }
 
+    //Ελεγχος να ειναι τουλαχιστον 2 ωρες μετα το ματς για να μπορει να βρει αντιπαλο
     const startTime = new Date(requestedTime);
     const endTime = new Date(startTime.getTime() + durationMinutes * 60000);
     const twoHoursFromNow = new Date(Date.now() + 2 * 60 * 60 * 1000);
@@ -166,9 +167,7 @@ async function createMatchRequest({ creatorId, courtId, requestedTime, playersNe
             durationMinutes,
             playersNeeded,
             bookingId: booking.id,
-            participants: {
-                create: [{ userId: creatorId }],
-            },
+            isFriendlyMatchRequest: isFriendlyMatchRequest || false,
         },
         include: {
             court: true,

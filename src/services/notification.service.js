@@ -36,4 +36,29 @@ async function getNotificationsByUser(userId) {
     return notifications;
 }
 
-export { createNotification, getNotificationsByUser };
+//Μαρκαρει μια ειδοποιηση ως διαβασμενη με ελεγχο οτι ανηκει στονχρηστη
+async function markNotificationAsRead(notificationId, userId) {
+    const notification = await prisma.notification.findUnique({
+        where: {id: Number(notificationId)},
+    });
+    if (!notification || notification.userId !== userId) {
+        const err = new Error('Δεν βρέθηκε ειδοποίηση');
+        err.status = 404;
+        throw err;
+    }
+    return prisma.notification.update({
+        where: { id: Number(notificationId)},
+        data: {isRead: true},
+    });
+}
+
+//Μαρκαρει ολες τις ειδοποιησεις του χρηστη ως διβασμενες
+async function markAllNotificationsAsRead(userId) {
+    return prisma.notification.updateMany({
+        where: {userId, isRead: false},
+        data: {isRead: true},
+    });
+    
+}
+
+export { createNotification, getNotificationsByUser, markNotificationAsRead, markAllNotificationsAsRead };

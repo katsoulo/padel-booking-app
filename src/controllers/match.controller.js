@@ -32,13 +32,13 @@ async function registerMatch(req, res) {
 async function createMatchRequestHandler(req, res) {
     try {
         const creatorId = req.user.userId;
-        const { courtId, requestedTime, playersNeeded, durationMinutes } = req.body;
+        const { courtId, requestedTime, playersNeeded, durationMinutes, isFriendlyMatchRequest } = req.body;
 
     if (!courtId || !requestedTime || !playersNeeded || !durationMinutes) {
         return res.status(400).json({ message: 'Λείπουν υποχρεωτικά πεδία (courtId, requestedTime, playersNeeded, durationMinutes).' });
     }
 
-    const matchRequest = await createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes });
+    const matchRequest = await createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes,  isFriendlyMatchRequest });
     res.status(201).json(matchRequest);
     } catch (err) {
         handleControllerError(err, res, 'Σφαλμα κατα τη δημιουργία του αιτήματος');
