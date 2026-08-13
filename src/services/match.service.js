@@ -132,7 +132,7 @@ async function createMatch({ courtId, matchType, bookingId, team1Players, team2P
 }
 
 //Δημιουργει ενα νεο ανοιχτο αιτημα για ματς.Ο δημιουργος μπαινει αυτοματα
-async function createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes, isFriendlyMatchRequest }) {
+async function createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes, isFriendlyMatchRequest, teammateIds = []}) {
     const court = await prisma.court.findUnique({
         where: { id: courtId },
     });
@@ -153,10 +153,31 @@ async function createMatchRequest({ creatorId, courtId, requestedTime, playersNe
         throw error;
     }
 
+    //Ελεγχος δηλωμενων συμπαικτων(προαιρετικο)
+    const uniqueTeammateIds = [...new Set(teammateIds)];
+    if (uniqueTeammateIds.length !== teammateIds.length) {
+        const error = new Error('Δεν μπορείς να προσθέσεις τον ίδιο παίκτη δύο φορές');
+        error.status = 400;
+        throw error;
+    }
+    if(uniqueTeammateIds.includes(creatorId)) {
+        const error = new Error('Δεν μπορείς να προσθέσεις τον εαυτό σου ως συμπαίκτη');
+        error.status = 400;
+        throw error;
+    }
+    const requiredTeamSize = getRequiredTeamSize(court.type);
+    if (requiredTeamSize !== null && uniqueTeammateIds.length > requiredTeamSize - 1) {
+        const error = new Error(`Μπορείς να δηλώσεις το πολύ ${requiredTeamSize - 1} συμπαίκτη${requiredTeamSize - 1 > 1 ? 'ές' : ''} για γήπεδο τύπου "${court.type}"`);
+        error.status = 400;
+        throw error;
+    }
+
+
     // Χρησιμοποιουμε το createBooking - κανει ηδη ελεγχο για συγκρουσεις ωρας και στέλνει notification στον owner
     const booking = await createBooking({ courtId, playerId: creatorId, startTime, endTime });
     const creator = await prisma.user.findUnique({ where: { id: creatorId } });
-    const requestMessage = `Ο παίκτης ${creator.fullName} ζητά ${playersNeeded} ακόμα παίκτη${playersNeeded > 1 ? 'ές' : ''} για ματς στο "${court.name}" (${startTime.toLocaleString('el-GR', { hour12: false })}).`;
+    const openSpots = playersNeeded - uniqueTeammateIds.length;
+    const requestMessage = `Ο παίκτης ${creator.fullName} ζητά ${openSpots} ακόμα παίκτη${playersNeeded > 1 ? 'ές' : ''} για ματς στο "${court.name}" (${startTime.toLocaleString('el-GR', { hour12: false })}).`;
     await createNotification(court.ownerId, requestMessage, booking.id);
     
     const matchRequest = await prisma.matchRequest.create({
@@ -169,16 +190,40 @@ async function createMatchRequest({ creatorId, courtId, requestedTime, playersNe
             bookingId: booking.id,
             isFriendlyMatchRequest: isFriendlyMatchRequest || false,
         },
+    });
+    
+    //Προσθετουμε τους δηλωμενους παικτες ως συμμετεχοντες
+    if (uniqueTeammateIds.length > 0) {
+        await prisma.matchRequestParticipant.createMany({
+            data: uniqueTeammateIds.map((userId) => ({matchRequestId: matchRequest.id, userId, team: 1})),
+        });
+
+        for (const teammateId of uniqueTeammateIds) {
+            const message = `Ο παίκτης ${creator.fullName} σε πρόσθεσε ως συμπαίκτη στο ματς στο "${court.name}" (${startTime.toLocaleString('el-GR', { hour12: false })}).`;
+            await createNotification(teammateId, message, booking.id);   
+        }
+
+        //Αν οι δηλωμενοι παικτες καλυπτουν ολες τις θεσεις το αιτημα ειναι κατευθειαν FULL
+        if (uniqueTeammateIds.length >= playersNeeded) {
+            await prisma.matchRequest.update({
+                where: { id: matchRequest.id},
+                data: { status: 'FULL'},
+            });
+        }
+    }
+
+    const fullMatchRequest = await prisma.matchRequest.findUnique({
+        where: { id: matchRequest.id },
         include: {
             court: true,
-            creator: { select: { id: true, fullName: true, rating: true } },
+            creator: { select: { id: true, fullName: true, rating: true }},
             participants: {
-                include: { user: { select: { id: true, fullName: true, rating: true } } },
+                include: { user: { select: { id: true, fullName: true, rating: true}}},
             },
         },
     });
 
-    return matchRequest;
+    return fullMatchRequest;
 } 
 //Επιστρέφει ολα τα ανοιχτά αιτήματα, με στοιχει γηπέδου/δημιουργου/συμμετεχοντων
 async function getOpenMatchRequests() {
@@ -198,7 +243,7 @@ async function getOpenMatchRequests() {
 }
 
 //Ενας παίκτης μπαινει σε ανοιχτο αιτημα(πιανει μια απο τις ελευθερες θεσεις)
-async function joinMatchRequest(matchRequestId, userId) {
+async function joinMatchRequest(matchRequestId, userId, team) {
     const matchRequest = await prisma.matchRequest.findUnique({
         where: { id: matchRequestId},
         include: {participants: true, court: true},
@@ -230,8 +275,29 @@ async function joinMatchRequest(matchRequestId, userId) {
         throw error;
     }
 
+    //Καθοριζουμε σε ποια ομαδα μπαινει ο παικτης με ελεγχο χωρητικοτητας ανα ομαδα
+    //οταν το γηπεδο εχει σταθερο μεγεθος ομαδας(TENNIS/PADEL)
+    const requiredTeamSize = getRequiredTeamSize(matchRequest.court.type);
+    let assignedTeam = team === 1 ? 1 : 2; // default 2 αν δεν σταλεί ή είναι άκυρο
+
+    if (requiredTeamSize !== null) {
+        const team1Count = 1 + matchRequest.participants.filter((p) => p.team === 1).length; // +1 για τον δημιουργό
+        const team2Count = matchRequest.participants.filter((p) => p.team !== 1).length;
+
+        if (assignedTeam === 1 && team1Count >= requiredTeamSize) {
+            const error = new Error('Η Ομάδα Α είναι ήδη γεμάτη');
+            error.status = 409;
+            throw error;
+        }
+        if (assignedTeam === 2 && team2Count >= requiredTeamSize) {
+            const error = new Error('Η Ομάδα Β είναι ήδη γεμάτη');
+            error.status = 409;
+            throw error;
+        }
+    }
+
     await prisma.matchRequestParticipant.create ({
-        data: {matchRequestId, userId},
+        data: {matchRequestId, userId, team: assignedTeam},
     });
 
     const newParticipantCount = matchRequest.participants.length +1;
@@ -266,7 +332,7 @@ async function joinMatchRequest(matchRequestId, userId) {
 
 //Ο Owner πρσθετει χειροκίνητα εναν παικτη σε ανοικτο ετοιμα
 //ελεγχος πως τογηπεδο ειναι του OWNER
-async function addPlayerToMatchRequest(matchRequestId, ownerId, userId) {
+async function addPlayerToMatchRequest(matchRequestId, ownerId, userId, team) {
     const matchRequest = await prisma.matchRequest.findUnique({
         where: { id: matchRequestId},
         include: { participants: true, court: true},
@@ -280,6 +346,12 @@ async function addPlayerToMatchRequest(matchRequestId, ownerId, userId) {
 
     if (matchRequest.status !== 'OPEN') {
         const error = new Error('Αύτο το αίτημα δεν δέχεται πλέον παίκτες');
+        error.status = 409;
+        throw error;
+    }
+
+    if (userId === matchRequest.creatorId) {
+        const error = new Error('Ο παίκτης είναι ήδη μέσα σε αυτό το αίτημα');
         error.status = 409;
         throw error;
     }
@@ -298,8 +370,29 @@ async function addPlayerToMatchRequest(matchRequestId, ownerId, userId) {
         throw error;
     }
 
+    //Καθοριζουμε σε ποια ομαδα μπαινει ο παικτης, με ελεγχο χωρητικοτητας ανα ομαδα
+    //οταν το γηπεδο εχει σταθερο μεγεθος ομαδας(TENNIS/PADEL) - ιδια λογικη με το joinMatchRequest
+    const requiredTeamSize = getRequiredTeamSize(matchRequest.court.type);
+    let assignedTeam = team === 1 ? 1 : 2; // default 2 αν δεν σταλεί ή είναι άκυρο
+
+    if (requiredTeamSize !== null) {
+        const team1Count = 1 + matchRequest.participants.filter((p) => p.team === 1).length; // +1 για τον δημιουργό
+        const team2Count = matchRequest.participants.filter((p) => p.team !== 1).length;
+
+        if (assignedTeam === 1 && team1Count >= requiredTeamSize) {
+            const error = new Error('Η Ομάδα Α είναι ήδη γεμάτη');
+            error.status = 409;
+            throw error;
+        }
+        if (assignedTeam === 2 && team2Count >= requiredTeamSize) {
+            const error = new Error('Η Ομάδα Β είναι ήδη γεμάτη');
+            error.status = 409;
+            throw error;
+        }
+    }
+
     await prisma.matchRequestParticipant.create({
-        data: { matchRequestId, userId},
+        data: { matchRequestId, userId, team: assignedTeam},
     });
 
     const newParticipantCount = matchRequest.participants.length +1;

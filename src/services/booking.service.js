@@ -89,7 +89,7 @@ async function getBookingByOwner(ownerId) {
                 },
             },
         },
-    });;
+    });
     return bookings;
 }
 

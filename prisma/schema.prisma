@@ -143,6 +143,7 @@ model MatchRequest {
 model MatchRequestParticipant {
     id                      Int         @id     @default(autoincrement())
     joinedAt                DateTime    @default(now())
+    team                    Int         @default(2)     //1= ιδια ομαδα με δημιοργο, 2= αντιπαλη ομαδα(για παντελ, τεννις)
 
     matchRequestId          Int
     matchRequest            MatchRequest    @relation(fields: [matchRequestId], references: [id], onDelete: Cascade)

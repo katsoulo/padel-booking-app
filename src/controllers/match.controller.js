@@ -32,13 +32,13 @@ async function registerMatch(req, res) {
 async function createMatchRequestHandler(req, res) {
     try {
         const creatorId = req.user.userId;
-        const { courtId, requestedTime, playersNeeded, durationMinutes, isFriendlyMatchRequest } = req.body;
+        const { courtId, requestedTime, playersNeeded, durationMinutes, isFriendlyMatchRequest, teammateIds } = req.body;
 
     if (!courtId || !requestedTime || !playersNeeded || !durationMinutes) {
         return res.status(400).json({ message: 'Λείπουν υποχρεωτικά πεδία (courtId, requestedTime, playersNeeded, durationMinutes).' });
     }
 
-    const matchRequest = await createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes,  isFriendlyMatchRequest });
+    const matchRequest = await createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes,  isFriendlyMatchRequest, teammateIds: teammateIds || []  });
     res.status(201).json(matchRequest);
     } catch (err) {
         handleControllerError(err, res, 'Σφαλμα κατα τη δημιουργία του αιτήματος');
@@ -60,8 +60,9 @@ async function joinMatchRequestHandler(req, res) {
     try {
         const matchRequestId = parseInt(req.params.id);
         const userId = req.user.userId;
+        const { team } = req.body; 
 
-        const updated = await joinMatchRequest(matchRequestId, userId);
+        const updated = await joinMatchRequest(matchRequestId, userId, team);
         res.status(200).json(updated);
     } catch (err) {
         handleControllerError(err, res, 'Σφάλμα κατα την συμμετοχή στο ματσ');
@@ -85,13 +86,13 @@ async function addPlayerToMatchRequestHandler(req, res) {
     try {
         const matchRequestId = parseInt(req.params.id);
         const ownerId = req.user.userId;
-        const { userId} = req.body;
+        const { userId, team} = req.body;
 
         if (!userId) {
-            return res.status(400).jsin({message: 'Λείπει το πειδιο userId'});
+            return res.status(400).json({message: 'Λείπει το πειδιο userId'});
         }
 
-        const updated = await addPlayerToMatchRequest(matchRequestId, ownerId, userId);
+        const updated = await addPlayerToMatchRequest(matchRequestId, ownerId, userId, team);
         res.status(200).json(updated);
     } catch (err) {
         handleControllerError(err, res, 'Σφαλμα κατα την προσθήκη παίκτη');

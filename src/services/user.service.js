@@ -38,6 +38,31 @@ async function getMatchesByUser(userId) {
     return matchParticipation;
 }
 
+
+//Αναζητηση χρηστων με βαση το ονομα για προσθηκη συμπαικτη
+async function searchUsers(query, excludeUserId) {
+    if (!query || query.trim().length < 2 ) return [];
+
+    const users = await prisma.user.findMany({
+        where: {
+            role: 'PLAYER',
+            id: {not: excludeUserId},
+            fullName: {contains: query, mode: 'insensitive'},
+        },
+        select: {
+            id: true,
+            fullName: true,
+            rating: true,
+        },
+        orderBy: { fullName: 'asc'},
+        take: 10,
+    });
+    
+    return users;
+}
+
+
+
 //Πινακας με βαθμολογιες elo (φθινουσα σειρά)
 async function getLeaderboard() {
     const players = await prisma.user.findMany({
@@ -94,4 +119,4 @@ async function getUserById(userId) {
 
 
 
-  export { getAllUsers, getMatchesByUser, getLeaderboard,getUserStats, getUserById };
+  export { getAllUsers, getMatchesByUser, getLeaderboard,getUserStats, getUserById, searchUsers };

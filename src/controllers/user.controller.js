@@ -1,4 +1,4 @@
-import { getAllUsers, getMatchesByUser, getLeaderboard, getUserStats, getUserById } from "../services/user.service.js";
+import { getAllUsers, getMatchesByUser, searchUsers, getLeaderboard, getUserStats, getUserById } from "../services/user.service.js";
 import { handleControllerError } from "../utils/errorHandler.js";
 
 // Επιστροφή λίστας όλων των χρηστών, χωρίς τα password
@@ -20,6 +20,17 @@ async function getMyMatches(req, res) {
   } catch (error) {
     handleControllerError(error, res, 'Σφαλμα αάκτησης ιστορικού!');
   } 
+}
+//Xειριζεται GET/users/search?query=.. αναζητηση παικτων με βαση το ονομα
+async function searchUsersHandler(req, res) {
+  try {
+    const userId = req.user.userId;
+    const query = req.query.query || '';
+    const users = await searchUsers(query, userId);
+    res.status(200).json(users);
+  } catch (error) {
+    handleControllerError(error, res, 'Σφαλμα αναζήτησης χρηστών');
+  }
 }
 
 //Χειρίζετα GET/users/leaderboard επιστρεφει του παίκτες ταξξινομημενους βαση elo
@@ -79,4 +90,4 @@ async function getUserMatchesByIdHandler(req, res) {
   }
 }
 
-export { getUsers, getMyMatches, getLeaderboardHandler, getMyStats, getUserByIdHandler, getUserStatsByIdHandler, getUserMatchesByIdHandler };
+export { getUsers, getMyMatches, searchUsersHandler, getLeaderboardHandler, getMyStats, getUserByIdHandler, getUserStatsByIdHandler, getUserMatchesByIdHandler };
