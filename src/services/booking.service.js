@@ -53,7 +53,7 @@ async function getAllBookings() {
         include: {
             court: true,
             player: {
-                select: {   id: true, fullName: true, email: true },
+                select: {   id: true, fullName: true, email: true, rating: true },
             },
             matchRequest: {
                 include: {
