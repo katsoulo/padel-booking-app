@@ -300,7 +300,7 @@ async function joinMatchRequest(matchRequestId, userId, team) {
         data: {matchRequestId, userId, team: assignedTeam},
     });
 
-    const newParticipantCount = matchRequest.participants.length +1;
+    const newParticipantCount = matchRequest.participants.length + 1 + 1; //το newParticipantCount μετράει μόνο participants.length + 1 (τον νέο παίκτη) — χωρίς να προσθέτει τον δημιουργό.Άρα χρειάζεται ένα ακόμα +1 παραπάνω από όσο πραγματικά υπάρχουν θέσεις
 
     if (newParticipantCount >= totalSpots) {
         await prisma.matchRequest.update({
@@ -363,7 +363,7 @@ async function addPlayerToMatchRequest(matchRequestId, ownerId, userId, team) {
         throw error;
     }
 
-    const totalSpots = matchRequest.playersNeeded +1;
+    const totalSpots = matchRequest.playersNeeded +1; 
     if (matchRequest.participants.length >= totalSpots) {
         const error = new Error('Δεν υπάρχουν άλλες διαθέσιμες θέσεις');
         error.status = 409;
@@ -395,7 +395,7 @@ async function addPlayerToMatchRequest(matchRequestId, ownerId, userId, team) {
         data: { matchRequestId, userId, team: assignedTeam},
     });
 
-    const newParticipantCount = matchRequest.participants.length +1;
+    const newParticipantCount = matchRequest.participants.length + 1 + 1;//το newParticipantCount μετράει μόνο participants.length + 1 (τον νέο παίκτη) — χωρίς να προσθέτει τον δημιουργό.Άρα χρειάζεται ένα ακόμα +1 παραπάνω από όσο πραγματικά υπάρχουν θέσεις
     if (newParticipantCount >= totalSpots) {
         await prisma.matchRequest.update({
             where: { id: matchRequestId},
@@ -420,6 +420,67 @@ async function addPlayerToMatchRequest(matchRequestId, ownerId, userId, team) {
 
     return updated;
 }
+
+//Ο owner αφαιρει εναν παικτη απο αιτημα (ανοιχτο η ετοιμο)
+async function removePlayerFromMatchRequest(matchRequestId, ownerId, userId) {
+    const matchRequest = await prisma.matchRequest.findUnique({
+        where: { id: matchRequestId },
+        include: { participants: true, court: true },
+    });
+
+    if (!matchRequest) {
+        const error = new Error('Το αίτημα δεν βρέθηκε');
+        error.status = 404;
+        throw error;
+    }
+
+    if (matchRequest.court.ownerId !== ownerId) {
+        const error = new Error('Δεν έχεις δικαίωμα σε αυτό το αίτημα');
+        error.status = 403;
+        throw error;
+    }
+
+    if (userId === matchRequest.creatorId) {
+        const error = new Error('Ο δημιουργός δεν μπορεί να αφαιρεθεί, μόνο να ακυρωθεί η κράτηση');
+        error.status = 400;
+        throw error;
+    }
+
+    const participant = matchRequest.participants.find((p) => p.userId === userId);
+    if (!participant) {
+        const error = new Error('Ο παίκτης δεν συμμετέχει σε αυτό το αίτημα');
+        error.status = 404;
+        throw error;
+    }
+
+    await prisma.matchRequestParticipant.delete({
+        where: { id: participant.id },
+    });
+
+    if (matchRequest.status === 'FULL') {
+        await prisma.matchRequest.update({
+            where: { id: matchRequestId },
+            data: { status: 'OPEN' },
+        });
+    }
+
+    const message = `Ο ιδιοκτήτης σε αφαίρεσε από το ματς στο "${matchRequest.court.name}" (${matchRequest.requestedTime.toLocaleString('el-GR', { hour12: false })}).`;
+    await createNotification(userId, message, matchRequest.bookingId);
+
+    const updated = await prisma.matchRequest.findUnique({
+        where: { id: matchRequestId },
+        include: {
+            court: true,
+            creator: { select: { id: true, fullName: true, rating: true } },
+            participants: {
+                include: { user: { select: { id: true, fullName: true, rating: true } } },
+            },
+        },
+    });
+
+    return updated;
+}
+
 
 //Επιστρεφει στις κρατησεις μου τα ανοιχτα ματς στα οποια ο χρηστης συμμετεχει
 async function getMyJoinedMatchRequests(userId) {
@@ -517,6 +578,6 @@ async function suggestPlayers(targerRating, exludeUserId) {
 
 
  //createMatchRequest
-export { createMatch, createMatchRequest, suggestPlayers, getOpenMatchRequests, joinMatchRequest, addPlayerToMatchRequest, getMyJoinedMatchRequests, leaveMatchRequest};
+export { createMatch, createMatchRequest, suggestPlayers, getOpenMatchRequests, joinMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest,getMyJoinedMatchRequests, leaveMatchRequest};
     
 

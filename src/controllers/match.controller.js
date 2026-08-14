@@ -1,5 +1,5 @@
 import { request } from 'express';
-import { createMatch, createMatchRequest, addPlayerToMatchRequest, getOpenMatchRequests, joinMatchRequest, suggestPlayers, getMyJoinedMatchRequests, leaveMatchRequest } from '../services/match.service.js';
+import { createMatch, createMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest, getOpenMatchRequests, joinMatchRequest, suggestPlayers, getMyJoinedMatchRequests, leaveMatchRequest } from '../services/match.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /matches/register,καταγράφει νεο ματς και ενημερώνει ratings
@@ -100,6 +100,20 @@ async function addPlayerToMatchRequestHandler(req, res) {
     
 }
 
+//Χειριζεται DELETE/matches/open/:id/players/:userId ο OWNER αφαιρει εναν παικτη
+async function removePlayerFromMatchRequestHandler(req, res) {
+    try {
+        const matchRequestId = parseInt(req.params.id);
+        const userId = parseInt(req.params.userId);
+        const ownerId = req.user.userId;
+
+        const updated = await removePlayerFromMatchRequest(matchRequestId, ownerId, userId);
+        res.status(200).json(updated);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφαλμα κατα την αφαίρεση παίκτη');
+    }
+}
+
 //Χειρiζεται POST/matches/open/:id/leave ο παικτης αποχωρει απο ματς στο οποιο ειχε μπει
 async function leaveMatchRequestHandler(req, res) {
     try {
@@ -132,4 +146,4 @@ async function suggestPlayersHandler(req, res) {
 
 
 
-export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, addPlayerToMatchRequestHandler, listMyJoinedMatchRequestsHandler,suggestPlayersHandler, leaveMatchRequestHandler };
+export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, listMyJoinedMatchRequestsHandler,suggestPlayersHandler, leaveMatchRequestHandler };
