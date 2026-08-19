@@ -491,6 +491,7 @@ async function getMyJoinedMatchRequests(userId) {
         },
         include: {
             court: true,
+            booking: true,
             creator: { select: { id: true, fullName: true, rating: true }},
             participants: {
                 include: {user: { select: { id: true, fullName: true, rating: true}}}
