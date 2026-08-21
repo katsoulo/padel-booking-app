@@ -105,11 +105,12 @@ async function getRecentBookingsForOwner(ownerId) {
             endTime: { gte: past48h, lte: now},
             match: null,
         },
-        include: {
+        include: {   
             court: true,
             player: { select: { id: true, fullName: true, rating: true}},
             matchRequest: {
                 include: {
+                    creator: { select: { id: true, fullName: true, rating: true } },
                     participants: {
                         include: { user: { select: { id: true, fullName: true, rating: true}}},
                     },

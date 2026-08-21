@@ -217,5 +217,5 @@ model MatchGoal {
     match                   LeagueMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
     teamId                  Int
-    team                    LeagueTeam  @relation(fields: [teamId], references: [id])
+    team                    LeagueTeam  @relation(fields: [teamId], references: [id], onDelete: Cascade)
 }

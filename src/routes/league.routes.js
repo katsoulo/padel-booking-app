@@ -31,7 +31,7 @@ router.get('/:id/standings', getStandingsHandler);
 router.get('/:id/top-scorers', getTopScorersHandler);
 
 router.post('/:leagueId/teams', requireAuth, requireRole('OWNER'), registerTeam);
-router.get('/leagueId/teams', listTeams);
+router.get('/:leagueId/teams', listTeams);
 router.patch('/:leagueId/teams/:teamId', requireAuth, requireRole('OWNER'), updateTeamHandler);
 router.delete('/:leagueId/teams/:teamId', requireAuth, requireRole('OWNER'), withdrawTeamHandler);
 
