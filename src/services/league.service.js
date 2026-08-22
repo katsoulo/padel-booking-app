@@ -223,15 +223,15 @@ async function createLeagueMatch({ leagueId, ownerId, team1Id, team2Id, schedule
     const team1Captains = [team1.captain1Id, team1.captain2Id].filter(Boolean);
     const team2Captains = [team2.captain1Id, team2.captain2Id].filter(Boolean);
 
-    const team1Message = `Έχεις προγραμματισσμένο αγώανα στο πρωτάθλημα "${league.name}" εναντιον της ομάδας " ${team2.name}" στις ${formattedTime}.` ;
-    const team2Message = `Έχεις προγραμματισσμένο αγώανα στο πρωτάθλημα "${league.name}" εναντιον της ομάδας " ${team1.name}" στις ${formattedTime}.` ;
+    const team1Message = `Έχεις προγραμματισσμένο αγώνα στο πρωτάθλημα "${league.name}" εναντιον της ομάδας " ${team2.name}" στις ${formattedTime}.` ;
+    const team2Message = `Έχεις προγραμματισσμένο αγώνα στο πρωτάθλημα "${league.name}" εναντιον της ομάδας " ${team1.name}" στις ${formattedTime}.` ;
 
     for (const captainId of team1Captains) {
-        await createNotification(captainId, team1Message);
+        await createNotification(captainId, team1Message, null, 'LEAGUE_MATCH_SCHEDULED');
     }
 
     for (const captainId of team2Captains) {
-        await createNotification(captainId, team2Message);
+        await createNotification(captainId, team2Message, null, 'LEAGUE_MATCH_SCHEDULED');
     }
 
     return match;

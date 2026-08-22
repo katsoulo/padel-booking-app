@@ -105,12 +105,24 @@ model MatchParticipants {
     @@unique([matchId, userId])         //ένας παίκτης δεν μπορεί να εμφανίζεται 2 φορές στο ίδιο ματς
 }
 
+enum NotificationType {
+  JOIN_REQUEST       // κάποιος ζήτησε να μπει σε ματς
+  PLAYER_JOINED       // κάποιος μπήκε σε ανοιχτή κράτηση/ματς
+  PLAYER_LEFT         // κάποιος αποχώρησε
+  BOOKING_CONFIRMED   // κράτηση επιβεβαιώθηκε
+  BOOKING_CANCELLED   // κράτηση/ματς ακυρώθηκε
+  BOOKING_REMINDER    //Υπενθυμιση για ματς
+  LEAGUE_MATCH_SCHEDULED    //κρατηση για ματς πρωταθληματος
+  GENERAL             // fallback για ό,τι άλλο
+}
+
 model Notification {
     id                      Int         @id     @default(autoincrement())
     userId                  Int         //σε ποιο χρήστη απευθύνεται
     message                 String
-    isRead                  Boolean     @default(false)
-    createdAt               DateTime    @default(now())
+    isRead                  Boolean             @default(false)
+    type                    NotificationType    @default(GENERAL)
+    createdAt               DateTime            @default(now())
 
     bookingId               Int?
     booking                 Booking?    @relation(fields: [bookingId], references:[id])

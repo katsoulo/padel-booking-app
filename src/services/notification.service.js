@@ -1,12 +1,13 @@
 import prisma from '../config/prisma.js';
 
 //Δημιουργια ειδοποίησης για συγκεκριμένο χρήστη
-async function createNotification(userId, message, bookingId = null) {
+async function createNotification(userId, message, bookingId = null, type = 'GENERAL') {
     const notification = await prisma.notification.create({
         data: {
             userId,
             message,
             bookingId,
+            type,
         },
     });
     return notification;

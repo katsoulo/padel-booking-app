@@ -42,7 +42,7 @@ async function createBooking({ courtId, playerId, startTime, endTime }) {
 
     //notiification owner για κράτηση γηπέδου
     const message = `Νέα κράτηση στο γήπεδο "${booking.court.name}" (${booking.startTime.toLocaleString('el-GR')}).`;
-    await createNotification(booking.court.ownerId, message, booking.id);
+    await createNotification(booking.court.ownerId, message, booking.id, 'BOOKING_CONFIRMED');
 
     return booking;
 }
@@ -189,7 +189,7 @@ async function cancelBookingAsPlayer(bookingId, playerId) {
 
     //Ειδοποίηση ΟWNER πως ακυρώθηκε η κρατηση(notification)
     const message = `Η κράτηση στο γήπεδο "${booking.court.name}" (${booking.startTime.toLocaleString('el-GR')}) ακυρώθηκε από τον παίκτη.`;
-    await createNotification(booking.court.ownerId, message, booking.id);
+    await createNotification(booking.court.ownerId, message, booking.id, 'BOOKING_CANCELLED');
 
     return updatedBooking;
 }
@@ -270,7 +270,7 @@ async function sendUpcomingReminders() {
 
     for (const booking of bookings24h) {
         const message = `Υπενθύμιση: έχεις κράτηση στο "${booking.court.name}" αύριο στις ${booking.startTime.toLocaleString('el-GR', { hour12: false })}.`;
-        await createNotification(booking.playerId, message, booking.id);
+        await createNotification(booking.playerId, message, booking.id,'BOOKING_REMINDER');
         await prisma.booking.update({
             where: { id: booking.id},
             data: {reminder24hSent: true},
@@ -289,7 +289,7 @@ async function sendUpcomingReminders() {
 
     for (const booking of bookings4h) {
         const message =`Υπενθύμιση: το ματς σου στο "${booking.court.name}" ξεκινάει σε λίγες ώρες (${booking.startTime.toLocaleString('el-GR', { hour12: false })}).`;
-        await createNotification(booking.playerId, message, booking.id);
+        await createNotification(booking.playerId, message, booking.id, 'BOOKING_REMINDER');
         await prisma.booking.update({
             where: { id: booking.id},
             data: {reminder4hSent: true},
