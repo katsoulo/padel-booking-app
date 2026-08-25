@@ -1,4 +1,4 @@
-import { createBooking, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer, getRecentBookingsForOwner, deleteBooking, deleteBookingAsPlayer } from '../services/booking.service.js';
+import { createBooking, createBookingByOwner, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer, getRecentBookingsForOwner, deleteBooking, deleteBookingAsPlayer } from '../services/booking.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /bookings/register..Δημιουργια νεας κρατησης
@@ -17,6 +17,31 @@ async function registerBooking(req, res) {
         res.status(201).json(booking);
     } catch (err) {
         handleControllerError(err, res, 'Σφαλμα στην δημιουργια της κρατησης');
+    }
+}
+
+//Χειρίζεται POST /bookings/create-by-owner..Owner δημιουργεί κράτηση πχ απο τηλεφωνο registered player ή guest
+async function registerBookingByOwner(req, res) {
+    try {
+        const { courtId, playerId, guestName, guestPhone, startTime, endTime } = req.body;
+        const ownerId = req.user.userId;
+
+        if (!courtId || !startTime || !endTime) {
+            return res.status(400).json({ message: 'Λείπουν υποχρεωτικά πεδία' });
+        }
+
+        const booking = await createBookingByOwner({
+            courtId,
+            playerId: playerId || null,
+            guestName,
+            guestPhone,
+            startTime,
+            endTime,
+            ownerId,
+        });
+        res.status(201).json(booking);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα στην καταχώρηση της κράτησης');
     }
 }
 
@@ -105,4 +130,4 @@ async function deleteMyBookingHandler(req, res) {
     }
 }
 
-export { registerBooking, listBookings, listMyCourtBookings, listRecentBookingsForOwner, cancelBookingHandler, cancelMyBookingHandler, deleteBookingHandler,deleteMyBookingHandler };
+export { registerBooking, registerBookingByOwner, listBookings, listMyCourtBookings, listRecentBookingsForOwner, cancelBookingHandler, cancelMyBookingHandler, deleteBookingHandler,deleteMyBookingHandler };

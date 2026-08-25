@@ -13,6 +13,22 @@ async function createBooking({ courtId, playerId, startTime, endTime }) {
         throw error;
     }
 
+    //Ελεγχος ωραρίου: η κράτηση μπορεί να ξεκινήσει από 09:00 έως 22:00 (τελευταία κράτηση στις 22:00)
+    const OPEN_HOUR = 9;
+    const LAST_BOOKING_HOUR = 22;
+
+    const startHour = start.getHours();
+    const startMinute = start.getMinutes();
+
+    const startsBeforeOpen = startHour < OPEN_HOUR;
+    const startsAfterLastSlot = startHour > LAST_BOOKING_HOUR || (startHour === LAST_BOOKING_HOUR && startMinute > 0);
+
+    if (startsBeforeOpen || startsAfterLastSlot) {
+        const error = new Error('Οι κρατήσεις ξεκινούν από τις 09:00 και η τελευταία κράτηση γίνεται στις 22:00');
+        error.status = 400;
+        throw error;
+    }
+
     //Ελεγχος για ύπαρξη κρατησης στο γηπεδο που θέλουμε να κλείσουμε
     const conflictingBooking = await prisma.booking.findFirst({
         where: {
@@ -43,6 +59,89 @@ async function createBooking({ courtId, playerId, startTime, endTime }) {
     //notiification owner για κράτηση γηπέδου
     const message = `Νέα κράτηση στο γήπεδο "${booking.court.name}" (${booking.startTime.toLocaleString('el-GR')}).`;
     await createNotification(booking.court.ownerId, message, booking.id, 'BOOKING_CONFIRMED');
+
+    return booking;
+}
+
+//Δημιουργεί κράτηση ο owner πχ τηλεφωνικα (registered player ή guest χωρίς λογαριασμό)
+async function createBookingByOwner({ courtId, playerId, guestName, guestPhone, startTime, endTime, ownerId }) {
+    const start = new Date(startTime);
+    const end = new Date(endTime);
+
+    //Επιβεβαίωση ότι το γήπεδο ανήκει στον owner που κάνει το αίτημα
+    const court = await prisma.court.findUnique({ where: { id: courtId } });
+    if (!court || court.ownerId !== ownerId) {
+        const error = new Error('Δεν έχεις δικαίωμα να κάνεις κράτηση για αυτό το γήπεδο');
+        error.status = 403;
+        throw error;
+    }
+
+    //Πρέπει να δοθεί είτε playerId είτε guestName, ποτέ τα δύο μαζί, ούτε κανένα
+    if (!playerId && !guestName?.trim()) {
+        const error = new Error('Απαιτείται επιλογή παίκτη ή όνομα πελάτη');
+        error.status = 400;
+        throw error;
+    }
+    if (playerId && guestName?.trim()) {
+        const error = new Error('Δεν μπορείς να ορίσεις ταυτόχρονα παίκτη και όνομα πελάτη');
+        error.status = 400;
+        throw error;
+    }
+
+    //Ελεγχος για κρατηση πως ειναι σωστη χρονικα
+    if (start < new Date()) {
+        const error = new Error('Δεν μπορείς να κάνεις κράτηση για ώρα που έχει ήδη περάσει');
+        error.status = 400;
+        throw error;
+    }
+
+    //Ελεγχος ωραρίου: η κράτηση μπορεί να ξεκινήσει από 09:00 έως 22:00 (τελευταία κράτηση στις 22:00)
+    const OPEN_HOUR = 9;
+    const LAST_BOOKING_HOUR = 22;
+    const startHour = start.getHours();
+    const startMinute = start.getMinutes();
+    const startsBeforeOpen = startHour < OPEN_HOUR;
+    const startsAfterLastSlot = startHour > LAST_BOOKING_HOUR || (startHour === LAST_BOOKING_HOUR && startMinute > 0);
+
+    if (startsBeforeOpen || startsAfterLastSlot) {
+        const error = new Error('Οι κρατήσεις ξεκινούν από τις 09:00 και η τελευταία κράτηση γίνεται στις 22:00');
+        error.status = 400;
+        throw error;
+    }
+
+    //Ελεγχος για ύπαρξη κρατησης στο γηπεδο που θέλουμε να κλείσουμε
+    const conflictingBooking = await prisma.booking.findFirst({
+        where: {
+            courtId,
+            status: 'CONFIRMED',
+            startTime: { lt: end },
+            endTime: { gt: start },
+        },
+    });
+
+    if (conflictingBooking) {
+        const error = new Error('Το γήπεδο δεν είναι διαθέσιμο για αυτό το χρονικό διάστημα. ');
+        error.status = 409;
+        throw error;
+    }
+
+    const booking = await prisma.booking.create({
+        data: {
+            courtId,
+            playerId: playerId || null,
+            guestName: guestName?.trim() || null,
+            guestPhone: guestPhone?.trim() || null,
+            startTime: start,
+            endTime: end,
+        },
+        include: { court: true, player: true },
+    });
+
+    //notification στον registered player (αν υπάρχει)- ο guest δεν έχει λογαριασμό οπότε δεν ειδοποιείται
+    if (booking.playerId) {
+        const message = `Καταχωρήθηκε κράτηση για εσένα στο γήπεδο "${booking.court.name}" (${booking.startTime.toLocaleString('el-GR')}).`;
+        await createNotification(booking.playerId, message, booking.id, 'BOOKING_CONFIRMED');
+    }
 
     return booking;
 }
@@ -298,4 +397,4 @@ async function sendUpcomingReminders() {
     
 }
 
-export { createBooking, getAllBookings, getBookingByOwner, getRecentBookingsForOwner,cancelBooking, cancelBookingAsPlayer,sendUpcomingReminders, deleteBooking, deleteBookingAsPlayer };
+export { createBooking, createBookingByOwner, getAllBookings, getBookingByOwner, getRecentBookingsForOwner,cancelBooking, cancelBookingAsPlayer,sendUpcomingReminders, deleteBooking, deleteBookingAsPlayer };

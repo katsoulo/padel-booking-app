@@ -67,9 +67,12 @@ model Booking {
     reminder4hSent          Boolean     @default(false)
     notifications           Notification[]
     
-    playerId                Int
-    player                  User        @relation(fields: [playerId], references: [id])
+    playerId                Int?
+    player                  User?        @relation(fields: [playerId], references: [id])
 
+    guestName               String?
+    guestPhone              String?
+    
     courtId                 Int
     court                   Court       @relation(fields: [courtId], references: [id])
     
