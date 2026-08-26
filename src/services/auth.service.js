@@ -5,7 +5,7 @@ import prisma from '../config/prisma.js';
 const SALT_ROUNDS = 10;//γυροι κρυπτογράφησης του password για το  hashing
 
 //Λειτουργια για εγγραφη χρηστη,επιστροφη δεδομένων χωρις το password
-async function registerUser({email, password, fullName, role})  {
+async function registerUser({email, phone, password, fullName, role})  {
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
         const error = new Error('Το Email χρησιμοποιείται ήδη.');
@@ -20,6 +20,7 @@ async function registerUser({email, password, fullName, role})  {
             email,
             passwordHash: hashedPassword,
             fullName,
+            phone,
         //Ορισμός ρόλου χρήστη αν δεν είναι OWNER τότε θα είναι default PLAYER
         role: role === 'OWNER' ? 'OWNER' : 'PLAYER',
         },
