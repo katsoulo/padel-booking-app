@@ -23,6 +23,8 @@ model User {
     email                   String      @unique
     passwordHash            String
     fullName                String
+    phone                   String?
+    avatarUrl               String?
     role                    Role        @default(PLAYER)
     rating                  Int         @default(1000)
     createdAt               DateTime    @default(now()) 

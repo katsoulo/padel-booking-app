@@ -30,6 +30,47 @@ async function getLeaguesByOwner( ownerId) {
     return leagues;
 }
 
+//Επιστροφή ΟΛΩΝ των πρωταθλημάτων (δημόσιο, browse για παίκτες)
+async function getAllLeagues() {
+    const leagues = await prisma.league.findMany({
+        orderBy: { createdAt: 'desc' },
+    });
+    return leagues;
+}
+
+//Εγγραφή τρέχοντα χρήστη σε πρωτάθλημα: δημιουργεί ΝΕΑ ομάδα με captain1 τον ίδιο τον χρήστη
+//και captain2 (προαιρετικά, ανάλογα με το σπορ) τον συμπαίκτη που επέλεξε
+async function joinLeagueAsPlayer({ leagueId, userId, teamName, teammateId }) {
+    const league = await prisma.league.findUnique({
+        where: { id: leagueId },
+    });
+
+    if (!league) {
+        const error = new Error('Το πρωτάθλημα δεν βρέθηκε');
+        error.status = 404;
+        throw error;
+    }
+
+    if (!teamName || !teamName.trim()) {
+        const error = new Error('Το όνομα ομάδας είναι υποχρεωτικό');
+        error.status = 400;
+        throw error;
+    }
+
+    await validateCaptainForSport(league.sportType, userId, teammateId || null);
+
+    const team = await prisma.leagueTeam.create({
+        data: {
+            leagueId,
+            name: teamName.trim(),
+            captain1Id: userId,
+            captain2Id: teammateId || null,
+        },
+    });
+
+    return team;
+}
+
 //Επιστρροφη πλήρη στοιχείων πρωταθληματος(αγωνες+ομαδες)
 async function getLeagueById(leagueId) {
     const league = await prisma.league.findUnique({
@@ -319,6 +360,30 @@ async function registerMatchResult({ leagueId, matchId, ownerId, team1Score, tea
             goals: true,
         },
     });
+    
+    //Ενημέρωση Elo των captains — ΜΟΝΟ σε Padel/Τένις
+    if (league.sportType !== '5X5') {
+        const [team1, team2] = await Promise.all([
+            prisma.leagueTeam.findUnique({ where: { id: match.team1Id } }),
+            prisma.leagueTeam.findUnique({ where: { id: match.team2Id } }),
+        ]);
+
+        const team1Captains = await prisma.user.findMany({
+            where: { id: { in: [team1.captain1Id, team1.captain2Id].filter(Boolean) } },
+        });
+        const team2Captains = await prisma.user.findMany({
+            where: { id: { in: [team2.captain1Id, team2.captain2Id].filter(Boolean) } },
+        });
+
+        const team1AvgRating = team1Captains.reduce((sum, u) => sum + u.rating, 0) / team1Captains.length;
+        const team2AvgRating = team2Captains.reduce((sum, u) => sum + u.rating, 0) / team2Captains.length;
+
+        const outcome1 = team1Score > team2Score ? 1 : 0; // Padel/Τένις δεν έχουν ισοπαλίες (ήδη ελέγχεται παραπάνω στο ίδιο service)
+        const outcome2 = 1 - outcome1;
+
+        await updateCaptainsElo(team1Captains, team2AvgRating, outcome1);
+        await updateCaptainsElo(team2Captains, team1AvgRating, outcome2);
+    }
 
     return updateMatch;
 }
@@ -626,6 +691,8 @@ async function deleteLeagueMatch({ leagueId, matchId, ownerId}) {
 export {
     createLeague,
     getLeaguesByOwner,
+    getAllLeagues,
+    joinLeagueAsPlayer,
     getLeagueById,
     createLeagueTeam,
     updateLeagueTeam,

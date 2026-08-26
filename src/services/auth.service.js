@@ -39,7 +39,6 @@ async function loginUser({ email, password, }) {
 
     //Ιδιο μήνυμα για "δεν υπάρχει χρήστης" και "λάθος password" επίτηδες,
     // για να μην φαινεται ποια emails υπάρχουν στο σύστημ
-    
     const passwordMatch = await bcrypt.compare(password, user.passwordHash);
     if (!passwordMatch) {
         const error = new Error('Λάθος Email ή Password.');
@@ -66,6 +65,38 @@ function sanitizeUser(user) {
     return safeUser;
 }
 
-export { registerUser, loginUser};
+//Αλλαγή κωδικού συνδεδεμένου χρήστη, με επαλήθευση τρέχοντος κωδικού
+async function changePassword(userId, currentPassword, newPassword) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+        const error = new Error('Ο χρήστης δεν βρέθηκε');
+        error.statusCode = 404;
+        throw error;
+    }
+
+    const passwordMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!passwordMatch) {
+        const error = new Error('Ο τρέχων κωδικός είναι λανθασμένος');
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if (!newPassword || newPassword.length < 8) {
+        const error = new Error('Ο νέος κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες');
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+    await prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash: hashedPassword },
+    });
+
+    return { message: 'Ο κωδικός ενημερώθηκε επιτυχώς' };
+}
+
+export { registerUser, loginUser, changePassword };
 
  

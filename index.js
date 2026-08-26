@@ -9,6 +9,7 @@ import notificationRoutes from './src/routes/notification.routes.js';
 import leagueRoutes from './src/routes/league.routes.js';
 import cors from 'cors';
 import cron from 'node-cron';
+import path from 'path';
 import { sendUpcomingReminders } from './src/services/booking.service.js';
 
 const app = express();
@@ -36,6 +37,10 @@ app.get('/ping', (req, res) => {
   res.send('pong');
 });
 
+//Σερβίρει στατικά τα uploaded αρχεία (avatars κτλ)
+app.use(express.json());
+
+
 //καθορισμός των paths για τους χρήστες, την αυθεντικοποίηση, τα γήπεδα και τις κρατήσεις
 app.use('/users', userRoutes);
 app.use('/auth', authRoutes);
@@ -44,6 +49,11 @@ app.use('/bookings', bookingRoutes);
 app.use('/matches', matchRoutes);
 app.use('/notifications', notificationRoutes);
 app.use('/leagues', leagueRoutes);
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads'), {
+  setHeaders: (res) => {
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+  },
+}));
 
 app.listen(PORT, () => {
   console.log(`Ο διακομιστής τρέχει στη θύρα ${PORT}`);

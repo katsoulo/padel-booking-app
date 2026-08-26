@@ -1,4 +1,4 @@
-import { getAllUsers, getMatchesByUser, searchUsers, getLeaderboard, getUserStats, getUserById } from "../services/user.service.js";
+import { getAllUsers, getMatchesByUser, searchUsers, getLeaderboard, getUserStats, getUserById, updateUser, updateUserAvatar } from "../services/user.service.js";
 import { handleControllerError } from "../utils/errorHandler.js";
 
 // Επιστροφή λίστας όλων των χρηστών, χωρίς τα password
@@ -90,4 +90,32 @@ async function getUserMatchesByIdHandler(req, res) {
   }
 }
 
-export { getUsers, getMyMatches, searchUsersHandler, getLeaderboardHandler, getMyStats, getUserByIdHandler, getUserStatsByIdHandler, getUserMatchesByIdHandler };
+//Χειρίζεται PATCH/users/me ενημερώνει ονοματεπώνυμο/τηλέφωνο του συνδεδεμένου χρήστη
+async function updateMyProfileHandler(req, res) {
+    try {
+        const userId = req.user.userId;
+        const { fullName, phone } = req.body;
+
+        const updatedUser = await updateUser(userId, { fullName, phone });
+        res.status(200).json(updatedUser);
+    } catch (error) {
+        handleControllerError(error, res, 'Σφάλμα κατά την ενημέρωση προφίλ');
+    }
+}
+
+//Χειρίζεται POST/users/me/avatar ανέβασμα νέας φωτογραφίας προφίλ
+async function uploadAvatarHandler(req, res) {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ message: 'Δεν στάλθηκε αρχείο' });
+        }
+        const userId = req.user.userId;
+        const avatarUrl = `/uploads/avatars/${req.file.filename}`;
+        const updatedUser = await updateUserAvatar(userId, avatarUrl);
+        res.status(200).json(updatedUser);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά το ανέβασμα avatar');
+    }
+}
+
+export { getUsers, getMyMatches, searchUsersHandler, getLeaderboardHandler, getMyStats, getUserByIdHandler, getUserStatsByIdHandler, getUserMatchesByIdHandler, updateMyProfileHandler, uploadAvatarHandler };

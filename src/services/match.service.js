@@ -121,7 +121,7 @@ async function createMatch({ courtId, matchType, bookingId, team1Players, team2P
             participants: {
                 include: {
                     user: {
-                        select: { id: true, fullName: true, rating: true },
+                        select: { id: true, fullName: true, rating: true, avatarUrl: true },
                     },
                 },
             },
@@ -216,9 +216,9 @@ async function createMatchRequest({ creatorId, courtId, requestedTime, playersNe
         where: { id: matchRequest.id },
         include: {
             court: true,
-            creator: { select: { id: true, fullName: true, rating: true }},
+            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true }},
             participants: {
-                include: { user: { select: { id: true, fullName: true, rating: true}}},
+                include: { user: { select: { id: true, fullName: true, rating: true, avatarUrl: true}}},
             },
         },
     });
@@ -231,9 +231,9 @@ async function getOpenMatchRequests() {
         where: {status: 'OPEN'},
         include: {
             court: true,
-            creator: { select: { id:true, fullName: true, rating:  true}},
+            creator: { select: { id:true, fullName: true, rating:  true, avatarUrl: true}},
             participants: {
-                include: { user: { select: { id: true, fullName: true, rating:true}}}
+                include: { user: { select: { id: true, fullName: true, rating:true, avatarUrl: true}}}
             },
         },
         orderBy: { requestedTime: 'asc'},
@@ -320,9 +320,9 @@ async function joinMatchRequest(matchRequestId, userId, team) {
         where: {id: matchRequestId},
         include: {
             court: true,
-            creator: { select: { id: true, fullName: true, rating: true}},
+            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true}},
             participants: {
-                include: {user: { select: { id: true, fullName: true, rating: true}}},
+                include: {user: { select: { id: true, fullName: true, rating: true, avatarUrl: true}}},
             },
         },
     });
@@ -411,9 +411,9 @@ async function addPlayerToMatchRequest(matchRequestId, ownerId, userId, team) {
         where: { id: matchRequestId},
         include: {
             court: true,
-            creator: {select: { id: true, fullName: true, rating: true}},
+            creator: {select: { id: true, fullName: true, rating: true, avatarUrl: true}},
             participants: {
-                include: { user: { select: { id: true, fullName: true, rating: true}}}
+                include: { user: { select: { id: true, fullName: true, rating: true, avatarUrl: true}}}
             },
         },
     });
@@ -471,9 +471,9 @@ async function removePlayerFromMatchRequest(matchRequestId, ownerId, userId) {
         where: { id: matchRequestId },
         include: {
             court: true,
-            creator: { select: { id: true, fullName: true, rating: true } },
+            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true } },
             participants: {
-                include: { user: { select: { id: true, fullName: true, rating: true } } },
+                include: { user: { select: { id: true, fullName: true, rating: true, avatarUrl: true } } },
             },
         },
     });
@@ -492,9 +492,9 @@ async function getMyJoinedMatchRequests(userId) {
         include: {
             court: true,
             booking: true,
-            creator: { select: { id: true, fullName: true, rating: true }},
+            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true }},
             participants: {
-                include: {user: { select: { id: true, fullName: true, rating: true}}}
+                include: {user: { select: { id: true, fullName: true, rating: true, avatarUrl: true}}}
             },
         },
         orderBy : { requestedTime: 'asc'},
@@ -570,6 +570,7 @@ async function suggestPlayers(targerRating, exludeUserId) {
             id: true,
             fullName: true,
             rating: true,
+            avatarUrl: true,
         },
         orderBy: { rating: 'asc'},
     })

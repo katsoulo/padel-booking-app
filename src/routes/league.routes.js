@@ -2,6 +2,8 @@ import express, { Router } from "express";
 import { 
     registerLeague,
     listMyLeagues,
+    listAllLeagues,
+    joinLeagueHandler,
     getLeagueHandler,
     deleteLeagueHandler,
     getStandingsHandler,
@@ -25,6 +27,8 @@ const router = express.Router();
 //POST/leagues/register, GET/leagues/my-leagues,
 router.post('/register', requireAuth, requireRole('OWNER'), registerLeague);
 router.get('/my-leagues', requireAuth, requireRole('OWNER'), listMyLeagues);
+router.get('/', listAllLeagues);
+router.post('/:leagueId/join', requireAuth, joinLeagueHandler);
 router.get('/:id', getLeagueHandler);
 router.delete('/:id', requireAuth, requireRole('OWNER'), deleteLeagueHandler);
 router.get('/:id/standings', getStandingsHandler);

@@ -1,4 +1,4 @@
-import { registerUser, loginUser } from '../services/auth.service.js';
+import { registerUser, loginUser,  changePassword} from '../services/auth.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 
@@ -29,4 +29,24 @@ async function login(req, res) {
     }
 }
 
-export { register, login };
+//Χειρίζεται PATCH/auth/change-password αλλαγή κωδικού συνδεδεμένου χρήστη
+async function changePasswordHandler(req, res) {
+    try {
+        const userId = req.user.userId;
+        const { currentPassword, newPassword, confirmPassword } = req.body;
+
+        if (!currentPassword || !newPassword || !confirmPassword) {
+            return res.status(400).json({ message: 'Συμπλήρωσε όλα τα πεδία' });
+        }
+        if (newPassword !== confirmPassword) {
+            return res.status(400).json({ message: 'Οι νέοι κωδικοί δεν ταιριάζουν' });
+        }
+
+        const result = await changePassword(userId, currentPassword, newPassword);
+        res.status(200).json(result);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά την αλλαγή κωδικού');
+    }
+}
+
+export { register, login, changePasswordHandler };

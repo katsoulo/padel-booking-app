@@ -1,5 +1,6 @@
 import express from "express";
-import { register, login } from "../controllers/auth.controller.js";
+import { register, login, changePasswordHandler} from "../controllers/auth.controller.js";
+import { requireAuth } from '../middleware/auth.middleware.js';
 import rateLimit from "express-rate-limit";
 
 const router = express.Router();
@@ -24,9 +25,11 @@ const registerLimiter = rateLimit({
     legacyHeaders: false,
 })
 
+router.patch('/change-password', requireAuth, changePasswordHandler);
 //οι διαδρομές είναι με βάση το '/auth' στο index.js
 //πληρες url: POST/auth/register, POST/auth/login
 router.post("/register", register);
 router.post("/login", loginLimiter ,login);
+
 
 export default router;

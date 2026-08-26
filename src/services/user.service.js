@@ -1,4 +1,6 @@
 import prisma from '../config/prisma.js';
+import path from 'path';
+import fs from 'fs';
 
 // Επιστροφή όλων των χρηστών, χωρίς τα password 
 async function getAllUsers() {
@@ -9,6 +11,7 @@ async function getAllUsers() {
             fullName: true,
             role: true,
             rating: true,
+            avatarUrl: true,
             createdAt: true,
             // Επιστροφή των δεδομένων του χρήστη χωρίς το password για ασφάλεια
         }
@@ -27,7 +30,7 @@ async function getMatchesByUser(userId) {
                     participants: {
                         include: {
                             user: {
-                                select: { id:true, fullName: true, rating: true},
+                                select: { id:true, fullName: true, rating: true, avatarUrl: true},
                             },
                         },
                     },
@@ -53,6 +56,7 @@ async function searchUsers(query, excludeUserId) {
             id: true,
             fullName: true,
             rating: true,
+            avatarUrl: true,
         },
         orderBy: { fullName: 'asc'},
         take: 10,
@@ -61,6 +65,40 @@ async function searchUsers(query, excludeUserId) {
     return users;
 }
 
+//Ενημερωνει ονοματεπωνο και τηλεφωνο συνδεμενου χρηστη
+async function updateUser(userId, {fullName, phone}) {
+    const data = {};
+
+    if (fullName !== undefined) {
+        if (!fullName.trim()) {
+            const error = new Error('Το όνομα δεν μπορεί να είναι κενό');
+            error.status = 400;
+            throw error;
+        }
+        data.fullName = fullName.trim();
+    }
+
+    if (phone !== undefined) {
+        data.phone = phone?.trim() || null; //επιτρέπουμε και άδειο(πχ διαγραφη)
+    }
+
+    const updatedUser = await prisma.user.update({
+        where: { id: userId},
+        data,
+        select: {
+            id: true,
+            email: true,
+            fullName: true,
+            phone: true,
+            role: true,
+            rating: true,
+            createdAt: true,
+        },
+    });
+
+    return updatedUser
+    
+}
 
 
 //Πινακας με βαθμολογιες elo (φθινουσα σειρά)
@@ -110,6 +148,7 @@ async function getUserById(userId) {
             fullName: true,
             role: true,
             rating: true,
+            avatarUrl: true,
             createdAt: true
         },
     });
@@ -117,6 +156,26 @@ async function getUserById(userId) {
     return user;
 }
 
+//Ενημερώνει το avatarUrl του χρήστη, διαγράφει το παλιό αρχείο αν υπήρχε
+async function updateUserAvatar(userId, avatarUrl) {
+    const existingUser = await prisma.user.findUnique({ where: { id: userId } });
 
+    //Διαγραφή παλιού avatar αρχείου από τον δίσκο, αν υπήρχε
+    if (existingUser?.avatarUrl) {
+        const oldPath = path.join(process.cwd(), existingUser.avatarUrl);
+        fs.unlink(oldPath, () => {}); // αγνοούμε σφάλμα αν δεν βρεθεί το αρχείο
+    }
 
-  export { getAllUsers, getMatchesByUser, getLeaderboard,getUserStats, getUserById, searchUsers };
+    const updatedUser = await prisma.user.update({
+        where: { id: userId },
+        data: { avatarUrl },
+        select: {
+            id: true, email: true, fullName: true, phone: true,
+            avatarUrl: true, role: true, rating: true, createdAt: true,
+        },
+    });
+
+    return updatedUser;
+}
+
+export { getAllUsers, getMatchesByUser, getLeaderboard, getUserStats, getUserById, searchUsers, updateUser, updateUserAvatar };

@@ -2,6 +2,8 @@ import {
     createLeague,
     getLeaguesByOwner,
     getLeagueById,
+    getAllLeagues,
+    joinLeagueAsPlayer,
     createLeagueTeam,
     updateLeagueTeam,
     getTeamsByLeague,
@@ -46,6 +48,30 @@ async function listMyLeagues(req, res) {
         handleControllerError(err, res, 'Σφαλμα κατά την ανάκτηση πρωταθλημάτων');
     }
     
+}
+
+//Χειρίζεται GET/leagues, όλα τα πρωταθλήματα (δημόσιο, browse)
+async function listAllLeagues(req, res) {
+    try {
+        const leagues = await getAllLeagues();
+        res.status(200).json(leagues);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά την ανάκτηση πρωταθλημάτων');
+    }
+}
+
+//Χειρίζεται POST/leagues/:leagueId/join, εγγραφή συνδεδεμένου χρήστη ως νέα ομάδα
+async function joinLeagueHandler(req, res) {
+    try {
+        const leagueId = parseInt(req.params.leagueId);
+        const userId = req.user.userId;
+        const { teamName, teammateId } = req.body;
+
+        const team = await joinLeagueAsPlayer({ leagueId, userId, teamName, teammateId });
+        res.status(201).json(team);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά την εγγραφή στο πρωτάθλημα');
+    }
 }
 
 //Χειρίζεται GET/leagues/:id,πλήρη στοιχεία πρωταθληματος(δημοσιο) 
@@ -249,6 +275,8 @@ async function deleteMatchHandler(req, res) {
 export{
     registerLeague,
     listMyLeagues,
+    listAllLeagues,
+    joinLeagueHandler,
     getLeagueHandler,
     getStandingsHandler,
     getTopScorersHandler,

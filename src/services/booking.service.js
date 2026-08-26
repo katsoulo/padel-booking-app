@@ -152,12 +152,12 @@ async function getAllBookings() {
         include: {
             court: true,
             player: {
-                select: {   id: true, fullName: true, email: true, rating: true },
+                select: {   id: true, fullName: true, email: true, rating: true, avatarUrl: true },
             },
             matchRequest: {
                 include: {
                     participants: {
-                        include: { user: { select: { id:true, fullName: true, rating: true}}},
+                        include: { user: { select: { id:true, fullName: true, rating: true,  avatarUrl: true}}},
                     }
                 }
             }
@@ -178,12 +178,12 @@ async function getBookingByOwner(ownerId) {
         include: {
             court: true,
             player: {
-                select: { id:true, fullName: true,email: true, rating: true},
+                select: { id:true, fullName: true,email: true, rating: true,  avatarUrl: true},
             },
             matchRequest: {
                 include: {
                     participants: {
-                        include: { user: {select: { id:true, fullName: true, rating: true}}},
+                        include: { user: {select: { id:true, fullName: true, rating: true,  avatarUrl: true}}},
                     },
                 },
             },
@@ -209,9 +209,9 @@ async function getRecentBookingsForOwner(ownerId) {
             player: { select: { id: true, fullName: true, rating: true}},
             matchRequest: {
                 include: {
-                    creator: { select: { id: true, fullName: true, rating: true } },
+                    creator: { select: { id: true, fullName: true, rating: true,  avatarUrl: true } },
                     participants: {
-                        include: { user: { select: { id: true, fullName: true, rating: true}}},
+                        include: { user: { select: { id: true, fullName: true, rating: true,  avatarUrl: true}}},
                     },
                 },
             },
