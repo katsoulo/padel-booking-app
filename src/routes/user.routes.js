@@ -10,7 +10,6 @@ router.get('/',getUsers);
 router.get('/me/matches', requireAuth, getMyMatches);
 router.get('/me/stats', requireAuth, getMyStats);
 router.patch('/me', requireAuth, updateMyProfileHandler);
-router.patch('/me', requireAuth, updateMyProfileHandler);
 router.post('/me/avatar', requireAuth, uploadAvatarMiddleware, uploadAvatarHandler);
 router.get('/leaderboard', getLeaderboardHandler);
 router.get('/search', requireAuth, searchUsersHandler);

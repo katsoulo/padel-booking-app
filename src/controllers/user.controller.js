@@ -58,7 +58,10 @@ async function getMyStats(req,res) {
 async function getUserByIdHandler(req, res) {
   try{
     const userId = parseInt(req.params.id);
-    const user = await getUserById(userId);
+    // Περνάμε τον ρολο του συνδεδεμενου χρηστη (απο το JWT) ωστε το service
+    // να αποφασισει αν θα συμπεριλαβει email/phone στην απαντηση (μονο για OWNER)
+    const requesterRole = req.user?.role;
+    const user = await getUserById(userId, requesterRole);
     if (!user) {
       return res.status(404).json({ message: 'Ο χρηστης δεν βρέθηκε'});
     }

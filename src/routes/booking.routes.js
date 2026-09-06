@@ -1,5 +1,5 @@
 import express from "express";
-import {registerBooking, registerBookingByOwner, listBookings, listMyCourtBookings, cancelBookingHandler, cancelMyBookingHandler, listRecentBookingsForOwner, deleteBookingHandler, deleteMyBookingHandler} from "../controllers/booking.controller.js";
+import {registerBooking, registerBookingByOwner, listBookings, listMyCourtBookings, cancelBookingHandler, cancelMyBookingHandler, listRecentBookingsForOwner, deleteBookingHandler, deleteMyBookingHandler, requestConfirmationHandler, respondConfirmationHandler} from "../controllers/booking.controller.js";
 import { requireAuth, requireRole } from "../middleware/auth.middleware.js";
 
 const router = express.Router();
@@ -15,5 +15,10 @@ router.patch('/:id/cancel-my-booking', requireAuth, cancelMyBookingHandler);
 router.get('/recent-for-owner', requireAuth, requireRole('OWNER'), listRecentBookingsForOwner);
 router.delete('/:id', requireAuth, requireRole('OWNER'), deleteBookingHandler);
 router.delete('/:id/my-booking', requireAuth, deleteMyBookingHandler);
+
+//πληρες url: POST /bookings/:id/request-confirmation (owner ζητάει επιβεβαίωση)
+router.post('/:id/request-confirmation', requireAuth, requireRole('OWNER'), requestConfirmationHandler);
+//πληρες url: PATCH /bookings/:id/confirm (παίκτης απαντάει)
+router.patch('/:id/confirm', requireAuth, respondConfirmationHandler);
 
 export default router;

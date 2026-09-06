@@ -1,4 +1,4 @@
-import { createBooking, createBookingByOwner, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer, getRecentBookingsForOwner, deleteBooking, deleteBookingAsPlayer } from '../services/booking.service.js';
+import { createBooking, createBookingByOwner, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer, getRecentBookingsForOwner, deleteBooking, deleteBookingAsPlayer, requestAttendanceConfirmation, respondToConfirmation } from '../services/booking.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /bookings/register..Δημιουργια νεας κρατησης
@@ -130,4 +130,26 @@ async function deleteMyBookingHandler(req, res) {
     }
 }
 
-export { registerBooking, registerBookingByOwner, listBookings, listMyCourtBookings, listRecentBookingsForOwner, cancelBookingHandler, cancelMyBookingHandler, deleteBookingHandler,deleteMyBookingHandler };
+async function requestConfirmationHandler(req, res) {
+    try {
+        const ownerId = req.user.userId;
+        const result = await requestAttendanceConfirmation(Number(req.params.id), ownerId);
+        res.status(200).json(result);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά το αίτημα επιβεβαίωσης');
+    }
+}
+
+async function respondConfirmationHandler(req, res) {
+    try {
+        const userId = req.user.userId;
+        const { status } = req.body;
+        const result = await respondToConfirmation(Number(req.params.id), userId, status);
+        res.status(200).json(result);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά την απάντηση επιβεβαίωσης');
+    }
+}
+
+
+export { registerBooking, registerBookingByOwner, listBookings, listMyCourtBookings, listRecentBookingsForOwner, cancelBookingHandler, cancelMyBookingHandler, deleteBookingHandler,deleteMyBookingHandler,requestConfirmationHandler, respondConfirmationHandler };

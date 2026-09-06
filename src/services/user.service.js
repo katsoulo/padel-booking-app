@@ -140,18 +140,29 @@ async function getUserStats(userId) {
 }
 
 //Επιστρεφει βασικα στοιχεια ενος χρηστη για προβολη προφιλ
-async function getUserById(userId) {
-    const user = await prisma.user.findUnique({
-        where: { id: userId},
-        select: {
+//requesterRole: ο ρολος του συνδεδεμενου χρηστη που κανει το αιτημα - αν ειναι
+//OWNER, επιστρεφουμε επιπλεον email/phone ωστε να μπορει να επικοινωνησει με τον
+//παικτη. Οι απλοι παικτες δεν βλεπουν αυτα τα στοιχεια σε προφιλ αλλων (privacy)
+
+async function getUserById(userId, requesterRole) {
+    const baseSelect = {
             id: true,
             fullName: true,
             role: true,
             rating: true,
             avatarUrl: true,
             createdAt: true
-        },
+    };
+
+    const select = requesterRole === 'OWNER' 
+        ? { ...baseSelect, email: true, phone: true }
+        : baseSelect;
+
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select,
     });
+
 
     return user;
 }

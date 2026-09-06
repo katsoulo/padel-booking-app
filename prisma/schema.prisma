@@ -38,6 +38,7 @@ model User {
     createdMatchRequests    MatchRequest[]     @relation("MatchRequestCreator")
     MatchRequestJoin        MatchRequestParticipant[]
     notifications           Notification[]
+    BookingConfirmations    BookingConfirmation[]
     leagues                 League[]
     
 }
@@ -80,6 +81,26 @@ model Booking {
     
     matchRequest            MatchRequest?
     match                   Match?
+
+    confirmations           BookingConfirmation[]   
+}
+
+// Ζήτημα/απάντηση επιβεβαίωσης παρουσίας ανά παίκτη, ανά κράτηση
+model BookingConfirmation {
+    id                      Int         @id     @default(autoincrement())
+    status                  String      @default("PENDING")   //PENDING | CONFIRMED | DECLINED
+    requestedAt             DateTime    @default(now())
+    respondedAt             DateTime?       //ποσο αργησε να απαντησει(θα το χρειαστω μετα)
+
+    bookingId               Int
+    booking                 Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+    userId                  Int?
+    user                    User?       @relation(fields: [userId], references: [id])
+
+    guestName               String?     //για guest παίκτες χωρίς λογαριασμό
+
+    @@unique([bookingId, userId])
 }
 
 model Match {
@@ -118,6 +139,9 @@ enum NotificationType {
   BOOKING_CANCELLED   // κράτηση/ματς ακυρώθηκε
   BOOKING_REMINDER    //Υπενθυμιση για ματς
   LEAGUE_MATCH_SCHEDULED    //κρατηση για ματς πρωταθληματος
+  ATTENDANCE_CONFIRM_REQUEST //επιβεβαιωση παρουσιας
+  ATTENDANCE_CONFIRMED      //ο παικτης επιβεβαίωσε πως θα έρθει
+  ATTENDANCE_DECLINED       //ο παίκτης δλωσε πως Δεν θα ερθει
   GENERAL             // fallback για ό,τι άλλο
 }
 

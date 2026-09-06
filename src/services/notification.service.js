@@ -23,9 +23,9 @@ async function getNotificationsByUser(userId) {
                     court: true,
                     matchRequest: {
                         include: {
-                            creator: { select: { id: true, fullName: true, rating: true}},
+                            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true}},
                             participants: {
-                                include: { user: { select: { id: true, fullName: true, rating: true}}},
+                                include: { user: { select: { id: true, fullName: true, rating: true, avatarUrl: true}}},
                             },
                         },
                     },

@@ -20,7 +20,7 @@ app.use(helmet());
 
 //Cors
 app.use(cors({
-  origin: ['http://localhost:5173','http://192.168.1.3:5173', 'https://padel-frontend-nine.vercel.app'],//Η διεύθυνση του react dev servver(Vite default)
+  origin: ['http://localhost:5173','http://192.168.1.159:5173', 'https://padel-frontend-nine.vercel.app'],//Η διεύθυνση του react dev servver(Vite default)
   credentials: true
 }));
 
