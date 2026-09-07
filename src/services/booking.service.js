@@ -64,7 +64,7 @@ async function createBooking({ courtId, playerId, startTime, endTime }) {
 }
 
 //Δημιουργεί κράτηση ο owner πχ τηλεφωνικα (registered player ή guest χωρίς λογαριασμό)
-async function createBookingByOwner({ courtId, playerId, guestName, guestPhone, startTime, endTime, ownerId }) {
+async function createBookingByOwner({ courtId, playerId, guestName, guestPhone, startTime, endTime, ownerId, openMatch, playersNeeded, isFriendlyMatchRequest }) {
     const start = new Date(startTime);
     const end = new Date(endTime);
 
@@ -84,6 +84,18 @@ async function createBookingByOwner({ courtId, playerId, guestName, guestPhone, 
     }
     if (playerId && guestName?.trim()) {
         const error = new Error('Δεν μπορείς να ορίσεις ταυτόχρονα παίκτη και όνομα πελάτη');
+        error.status = 400;
+        throw error;
+    }
+
+    //Ανοιχτό ματς:χρειάζεται εγγεγραμμένο παίκτη ως δημιουργό (το MatchRequest δεν δέχεται guest creator)
+    if (openMatch && !playerId) {
+        const error = new Error('Το άνοιγμα θέσεων για ματς απαιτεί εγγεγραμμένο παίκτη, όχι guest');
+        error.status = 400;
+        throw error;
+    }
+    if (openMatch && (!playersNeeded || Number(playersNeeded) < 1)) {
+        const error = new Error ('Πρέπει να ορίσεις πόσοι παίκτες χρειάζονται ακόμα');
         error.status = 400;
         throw error;
     }
@@ -137,13 +149,30 @@ async function createBookingByOwner({ courtId, playerId, guestName, guestPhone, 
         include: { court: true, player: true },
     });
 
+    //Αν το γήπεδο δεν κλείνεται ολόκληρο, ανοίγουμε matchRequest ώστε να το δουν κι άλλοι παίκτες
+    let matchRequest = null;
+    if (openMatch) {
+        const durationMinutes = Math.round((end.getTime() - start.getTime()) / 60000);
+        matchRequest = await prisma.matchRequest.create({
+            data: {
+                requestedTime: start,
+                durationMinutes,
+                playersNeeded: Number(playersNeeded),
+                isFriendlyMatchRequest: !!isFriendlyMatchRequest,
+                courtId,
+                creatorId: playerId,
+                bookingId: booking.id,
+            },
+        });
+    }
+
     //notification στον registered player (αν υπάρχει)- ο guest δεν έχει λογαριασμό οπότε δεν ειδοποιείται
     if (booking.playerId) {
         const message = `Καταχωρήθηκε κράτηση για εσένα στο γήπεδο "${booking.court.name}" (${booking.startTime.toLocaleString('el-GR')}).`;
         await createNotification(booking.playerId, message, booking.id, 'BOOKING_CONFIRMED');
     }
 
-    return booking;
+    return {...booking, matchRequest};
 }
 
 //παίρνω ολςε τις κρατήσεις και πληροφοριες για παικτη 
