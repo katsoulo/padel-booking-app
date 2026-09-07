@@ -1,5 +1,5 @@
 import express from 'express';
-import { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler,addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, joinMatchRequestHandler, suggestPlayersHandler, listMyJoinedMatchRequestsHandler, leaveMatchRequestHandler } from '../controllers/match.controller.js';
+import { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler,addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, joinMatchRequestHandler, suggestPlayersHandler, listMyJoinedMatchRequestsHandler, leaveMatchRequestHandler, suggestSimilarOpenMatchesHandler } from '../controllers/match.controller.js';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 
 const router = express.Router();
@@ -9,6 +9,7 @@ const router = express.Router();
 router.post('/register', requireAuth, requireRole('OWNER'), registerMatch);
 router.post('/request-open', requireAuth, createMatchRequestHandler);
 router.get('/open', requireAuth, listOpenMatchRequestsHandler);
+router.get('/open/suggestions', requireAuth, suggestSimilarOpenMatchesHandler);
 router.post('/open/:id/join', requireAuth, joinMatchRequestHandler);
 router.get('/suggest-players', requireAuth, suggestPlayersHandler);
 router.post('/open/:id/add-player', requireAuth, requireRole('OWNER'), addPlayerToMatchRequestHandler);

@@ -18,11 +18,25 @@ const PORT = process.env.PORT || 3000;
 //Helmet προσθέτει αυτόματα HTTP security headers (προστασία από κοινές επιθέσεις)
 app.use(helmet());
 
-//Cors
+const allowedOrigins = ['http://localhost:5173', 'https://padel-frontend-nine.vercel.app'];
+
+// Regex που επιτρέπει οποιαδήποτε IP μέσα στο τοπικό δίκτυο 192.168.x.x στο port 5173,
+// ώστε να μη χρειάζεται να ενημερώνουμε χειροκίνητα το CORS κάθε φορά που αλλάζει
+// το IP του δικτύου (π.χ. σε άλλο Wi-Fi ή μετά από restart router)
+const localNetworkRegex = /^http:\/\/192\.168\.\d{1,3}\.\d{1,3}:5173$/;
+
 app.use(cors({
-  origin: ['http://localhost:5173','http://192.168.1.159:5173', 'https://padel-frontend-nine.vercel.app'],//Η διεύθυνση του react dev servver(Vite default)
+  origin: (origin, callback) => {
+    // Requests χωρίς origin (π.χ. Postman) τα επιτρέπουμε
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin) || localNetworkRegex.test(origin)) {
+      return callback(null, true);
+    }
+    callback(new Error('Not allowed by CORS'));
+  },
   credentials: true
 }));
+
 
 //ενδιαμεσο λογισμικό (middleware) που μετατρέπει τα εισερχόμενα δεδομένα JSON σε αντικείμενα JavaScript
 app.use(express.json());

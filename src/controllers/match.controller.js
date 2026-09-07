@@ -1,5 +1,5 @@
 import { request } from 'express';
-import { createMatch, createMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest, getOpenMatchRequests, joinMatchRequest, suggestPlayers, getMyJoinedMatchRequests, leaveMatchRequest } from '../services/match.service.js';
+import { createMatch, createMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest, getOpenMatchRequests, joinMatchRequest, suggestPlayers, getMyJoinedMatchRequests, leaveMatchRequest, findSimilarOpenMatchRequest } from '../services/match.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /matches/register,καταγράφει νεο ματς και ενημερώνει ratings
@@ -144,6 +144,28 @@ async function suggestPlayersHandler(req, res) {
     }
 }
 
+//Χειριζεται GET /matches/open/suggestions βρισκει παρομοια ανοιχτα αιτηματα
+//πριν ο χρηστης δημιουργησει το δικο του, ωστε να μπει σε υπαρχον ματς αν ταιριαζει
+async function suggestSimilarOpenMatchesHandler(req, res) {
+    try {
+        const userId = req.user.userId;
+        const { courtId, requestedTime, playersNeeded} = req.query;
+
+        if (!courtId || !requestedTime || !playersNeeded) {
+            return res.status(400).json({ message: 'Λείπουν courtId, requestedTime ή playersNeeded'});
+        }
+
+        const suggestions = await findSimilarOpenMatchRequest({
+            courtId: parseInt(courtId),
+            requestedTime,
+            playersNeeded: parseInt(playersNeeded),
+            exludeUserId: userId,
+        });
+        res.status(200).json(suggestions);
+    } catch (err) {
+        handleControllerError(err, res, ' Σφάλμα κατα την αναζήτηση παρόμοιων ματς');
+    }
+}
 
 
-export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, listMyJoinedMatchRequestsHandler,suggestPlayersHandler, leaveMatchRequestHandler };
+export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, listMyJoinedMatchRequestsHandler,suggestPlayersHandler, leaveMatchRequestHandler, suggestSimilarOpenMatchesHandler };

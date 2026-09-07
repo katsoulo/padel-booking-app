@@ -578,8 +578,49 @@ async function suggestPlayers(targerRating, exludeUserId) {
     return suggestedPlayers;
 }
 
+//Βρίσκει ανοιχτά αιτήματα παρόμοια με αυτό που πάει να φτιάξει ο χρήστης
+//(ίδιος τύπος γηπέδου, κοντινή ώρα, αρκετές ελεύθερες θέσεις) - ωστε να μπορει
+//να μπει σε υπαρχον ματς αντι να δημιουργησει διπλότυπο αίτημα
+async function findSimilarOpenMatchRequest({courtId, requestedTime, playersNeeded, exludeUserId}) {
+    const court = await prisma.court.findUnique({ where: {id: courtId}});
+    if (!court) return []
+
+    const target = new Date(requestedTime);
+    const WINDOW_MS = 90 * 60000; //+- 90 λεπτα απο τη ζητουμενη ωρα
+    const from = new Date(target.getTime() - WINDOW_MS);
+    const to = new Date(target.getTime() + WINDOW_MS);
+
+    const candidates = await prisma.matchRequest.findMany({
+        where: {
+            status: 'OPEN',
+            requestedTime: {gte: from, lte: to},
+            court: {type: court.type}, //ιδιο τυπο γηπεδου, οχι ιδιο γηπεδο
+            creatorId: { not: exludeUserId},
+        },
+        include: {
+            court: true,
+            creator: {select: {id: true, fullName: true, rating: true, avatarUrl: true}},
+            participants: {
+                include: {user: { select: {id: true, fullName: true, rating: true, avatarUrl: true}}},
+            },
+        },
+        orderBy: { requestedTime: 'asc'},
+    });
+
+    //Κραταμε μονο οσα εχουν αρκετες ελευθερες θεσεις για τον αριθμο παικτων που ζηταει ο χρηστης και αποκλειουμε οσα ηδη συμμετεχει (προληπτικος ελεγχος
+    const filtered = candidates.filter((m) => {
+        const totalSpots = m.playersNeeded + 1;
+        const openSpots = totalSpots - (m.participants.length + 1);
+        const alreadyIn = m.participants.some((p) => p.user.id === exludeUserId);
+        return !alreadyIn && openSpots >= playersNeeded;
+    });
+
+    return filtered.slice(0, 5); //μεχρι 5 προτασεις
+    
+}
+
 
  //createMatchRequest
-export { createMatch, createMatchRequest, suggestPlayers, getOpenMatchRequests, joinMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest,getMyJoinedMatchRequests, leaveMatchRequest};
+export { createMatch, createMatchRequest, suggestPlayers, getOpenMatchRequests, joinMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest,getMyJoinedMatchRequests, leaveMatchRequest, findSimilarOpenMatchRequest};
     
 
