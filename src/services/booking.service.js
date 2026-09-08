@@ -64,7 +64,7 @@ async function createBooking({ courtId, playerId, startTime, endTime }) {
 }
 
 //Δημιουργεί κράτηση ο owner πχ τηλεφωνικα (registered player ή guest χωρίς λογαριασμό)
-async function createBookingByOwner({ courtId, playerId, guestName, guestPhone, startTime, endTime, ownerId, openMatch, playersNeeded, isFriendlyMatchRequest }) {
+async function createBookingByOwner({ courtId, playerId, guestName, guestPhone, startTime, endTime, ownerId, openMatch, playersNeeded, isFriendlyMatchRequest, teammateIds, teammateGuestNames }) {
     const start = new Date(startTime);
     const end = new Date(endTime);
 
@@ -87,6 +87,14 @@ async function createBookingByOwner({ courtId, playerId, guestName, guestPhone, 
         error.status = 400;
         throw error;
     }
+
+    //Συμπαίκτες (registered ή guest) έχουν νόημα μόνο όταν ζητάμε ανοιχτό ματς (αντιπάλους)
+    const cleanTeammateIds = Array.isArray(teammateIds) && openMatch
+        ? [...new Set(teammateIds.map(Number))].filter((id) => id && id !== Number(playerId))
+        : [];
+    const cleanTeammateGuestNames = Array.isArray(teammateGuestNames) && openMatch
+        ? teammateGuestNames.map((n) => n?.trim()).filter(Boolean)
+        : [];
 
     //Ανοιχτό ματς:χρειάζεται εγγεγραμμένο παίκτη ως δημιουργό (το MatchRequest δεν δέχεται guest creator)
     if (openMatch && !playerId) {
@@ -137,42 +145,69 @@ async function createBookingByOwner({ courtId, playerId, guestName, guestPhone, 
         throw error;
     }
 
-    const booking = await prisma.booking.create({
-        data: {
-            courtId,
-            playerId: playerId || null,
-            guestName: guestName?.trim() || null,
-            guestPhone: guestPhone?.trim() || null,
-            startTime: start,
-            endTime: end,
-        },
-        include: { court: true, player: true },
+    const result = await prisma.$transaction(async (tx) => {
+        const booking = await tx.booking.create({
+            data: {
+                courtId,
+                playerId: playerId || null,
+                guestName: guestName?.trim() || null,
+                guestPhone: guestPhone?.trim() || null,
+                startTime: start,
+                endTime: end,
+            },
+            include: { court: true, player: true },
+        });
+
+        //Αν το γήπεδο δεν κλείνεται ολόκληρο, ανοίγουμε matchRequest ώστε να το δουν κι άλλοι παίκτες
+        let matchRequest = null;
+        if (openMatch) {
+            const durationMinutes = Math.round((end.getTime() - start.getTime()) / 60000);
+            matchRequest = await tx.matchRequest.create({
+                data: {
+                    requestedTime: start,
+                    durationMinutes,
+                    playersNeeded: Number(playersNeeded),
+                    isFriendlyMatchRequest: !!isFriendlyMatchRequest,
+                    courtId,
+                    creatorId: playerId,
+                    bookingId: booking.id,
+                },
+            });
+
+            if (cleanTeammateIds.length > 0 || cleanTeammateGuestNames.length > 0) {
+                await tx.matchRequestParticipant.createMany({
+                    data: [
+                        ...cleanTeammateIds.map((userId) => ({
+                            matchRequestId: matchRequest.id,
+                            userId,
+                            team: 1, //ιδια ομαδα με τον δημιουργο
+                        })),
+                        ...cleanTeammateGuestNames.map((guestName) => ({
+                            matchRequestId: matchRequest.id,
+                            guestName,
+                            team: 1,
+                        })),
+                    ],
+                });
+            }
+        }
+
+        return { booking, matchRequest };
     });
 
-    //Αν το γήπεδο δεν κλείνεται ολόκληρο, ανοίγουμε matchRequest ώστε να το δουν κι άλλοι παίκτες
-    let matchRequest = null;
-    if (openMatch) {
-        const durationMinutes = Math.round((end.getTime() - start.getTime()) / 60000);
-        matchRequest = await prisma.matchRequest.create({
-            data: {
-                requestedTime: start,
-                durationMinutes,
-                playersNeeded: Number(playersNeeded),
-                isFriendlyMatchRequest: !!isFriendlyMatchRequest,
-                courtId,
-                creatorId: playerId,
-                bookingId: booking.id,
-            },
-        });
-    }
-
     //notification στον registered player (αν υπάρχει)- ο guest δεν έχει λογαριασμό οπότε δεν ειδοποιείται
-    if (booking.playerId) {
-        const message = `Καταχωρήθηκε κράτηση για εσένα στο γήπεδο "${booking.court.name}" (${booking.startTime.toLocaleString('el-GR')}).`;
-        await createNotification(booking.playerId, message, booking.id, 'BOOKING_CONFIRMED');
+    if (result.booking.playerId) {
+        const message = `Καταχωρήθηκε κράτηση για εσένα στο γήπεδο "${result.booking.court.name}" (${result.booking.startTime.toLocaleString('el-GR')}).`;
+        await createNotification(result.booking.playerId, message, result.booking.id, 'BOOKING_CONFIRMED');
     }
 
-    return {...booking, matchRequest};
+    //notification στους registered teammates
+    for (const userId of cleanTeammateIds) {
+        const message = `Ο ιδιοκτήτης σε πρόσθεσε ως συμπαίκτη σε κράτηση στο "${result.booking.court.name}" (${result.booking.startTime.toLocaleString('el-GR')}).`;
+        await createNotification(userId, message, result.booking.id, 'PLAYER_JOINED');
+    }
+
+    return { ...result.booking, matchRequest: result.matchRequest };
 }
 
 //παίρνω ολςε τις κρατήσεις και πληροφοριες για παικτη 

@@ -189,9 +189,10 @@ model MatchRequestParticipant {
     matchRequestId          Int
     matchRequest            MatchRequest    @relation(fields: [matchRequestId], references: [id], onDelete: Cascade)
 
-    userId                  Int
-    user                    User            @relation(fields: [userId], references: [id])
+    userId                  Int?
+    user                    User?            @relation(fields: [userId], references: [id])
 
+    guestName               String?         //για guest συμπαικτες χωρις λογαριασμο
     @@unique([matchRequestId, userId])
 
 }

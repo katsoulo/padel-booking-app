@@ -446,7 +446,9 @@ async function removePlayerFromMatchRequest(matchRequestId, ownerId, userId) {
         throw error;
     }
 
-    const participant = matchRequest.participants.find((p) => p.userId === userId);
+    const participant = matchRequest.participants.find((p) => p.userId === userId)
+        ?? matchRequest.participants.find((p) => p.id === userId && !p.userId);
+
     if (!participant) {
         const error = new Error('Ο παίκτης δεν συμμετέχει σε αυτό το αίτημα');
         error.status = 404;
@@ -464,9 +466,12 @@ async function removePlayerFromMatchRequest(matchRequestId, ownerId, userId) {
         });
     }
 
-    const message = `Ο ιδιοκτήτης σε αφαίρεσε από το ματς στο "${matchRequest.court.name}" (${matchRequest.requestedTime.toLocaleString('el-GR', { hour12: false })}).`;
-    await createNotification(userId, message, matchRequest.bookingId, 'PLAYER_LEFT');
-
+    //Ειδοποιηση μονο αν ειναι registered - ο guest δεν εχει λογαριασμο
+    if (participant.userId) {
+        const message = `Ο ιδιοκτήτης σε αφαίρεσε από το ματς στο "${matchRequest.court.name}" (${matchRequest.requestedTime.toLocaleString('el-GR', { hour12: false })}).`;
+        await createNotification(userId, message, matchRequest.bookingId, 'PLAYER_LEFT');
+    }
+    
     const updated = await prisma.matchRequest.findUnique({
         where: { id: matchRequestId },
         include: {
@@ -611,7 +616,7 @@ async function findSimilarOpenMatchRequest({courtId, requestedTime, playersNeede
     const filtered = candidates.filter((m) => {
         const totalSpots = m.playersNeeded + 1;
         const openSpots = totalSpots - (m.participants.length + 1);
-        const alreadyIn = m.participants.some((p) => p.user.id === exludeUserId);
+        const alreadyIn = m.participants.some((p) => p.user?.id === exludeUserId);
         return !alreadyIn && openSpots >= playersNeeded;
     });
 

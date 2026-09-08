@@ -23,7 +23,7 @@ async function registerBooking(req, res) {
 //Χειρίζεται POST /bookings/create-by-owner..Owner δημιουργεί κράτηση πχ απο τηλεφωνο registered player ή guest
 async function registerBookingByOwner(req, res) {
     try {
-        const { courtId, playerId, guestName, guestPhone, startTime, endTime, openMatch, playersNeeded, isFriendlyMatchRequest } = req.body;
+        const { courtId, playerId, guestName, guestPhone, startTime, endTime, openMatch, playersNeeded, isFriendlyMatchRequest,teammateIds, teammateGuestNames } = req.body;
         const ownerId = req.user.userId;
 
         if (!courtId || !startTime || !endTime) {
@@ -41,6 +41,8 @@ async function registerBookingByOwner(req, res) {
             openMatch,
             playersNeeded,
             isFriendlyMatchRequest,
+            teammateIds,
+            teammateGuestNames,
         });
         res.status(201).json(booking);
     } catch (err) {
