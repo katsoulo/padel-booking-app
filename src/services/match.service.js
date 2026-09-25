@@ -132,7 +132,7 @@ async function createMatch({ courtId, matchType, bookingId, team1Players, team2P
 }
 
 //Δημιουργει ενα νεο ανοιχτο αιτημα για ματς.Ο δημιουργος μπαινει αυτοματα
-async function createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes, isFriendlyMatchRequest, teammateIds = []}) {
+async function createMatchRequest({ creatorId, courtId, requestedTime, playersNeeded, durationMinutes, isFriendlyMatchRequest, teammateIds = [], teammateGuestNames= [] }) {
     const court = await prisma.court.findUnique({
         where: { id: courtId },
     });
@@ -165,12 +165,30 @@ async function createMatchRequest({ creatorId, courtId, requestedTime, playersNe
         error.status = 400;
         throw error;
     }
+
+    //Guest συμπαίκτες επιτρέπονται ΜΟΝΟ σε φιλικά ματς - στο ανταγωνιστικό όλοι πρέπει να έχουν λογαριασμό
+    const cleanGuestNames = teammateGuestNames.map((n) => (n || '').trim()).filter(Boolean);
+    if (!isFriendlyMatchRequest && cleanGuestNames.length > 0) {
+        const error = new Error('Παίκτες χωρίς λογαριασμό επιτρέπονται μόνο σε φιλικά ματς');
+        error.status = 400;
+        throw error;
+    }
+
+    const totalDeclaredTeammates = uniqueTeammateIds.length + cleanGuestNames.length;
+
     const requiredTeamSize = getRequiredTeamSize(court.type);
-    if (requiredTeamSize !== null && uniqueTeammateIds.length > requiredTeamSize - 1) {
+    if (!isFriendlyMatchRequest && requiredTeamSize !== null && totalDeclaredTeammates > requiredTeamSize - 1) {
         const error = new Error(`Μπορείς να δηλώσεις το πολύ ${requiredTeamSize - 1} συμπαίκτη${requiredTeamSize - 1 > 1 ? 'ές' : ''} για γήπεδο τύπου "${court.type}"`);
         error.status = 400;
         throw error;
     }
+
+    if (totalDeclaredTeammates > playersNeeded) {
+        const error = new Error('Δήλωσες περισσότερους συμπαίκτες από όσες θέσεις ζήτησες');
+        error.status = 400;
+        throw error;
+    }
+
 
 
     // Χρησιμοποιουμε το createBooking - κανει ηδη ελεγχο για συγκρουσεις ωρας και στέλνει notification στον owner
@@ -192,10 +210,13 @@ async function createMatchRequest({ creatorId, courtId, requestedTime, playersNe
         },
     });
     
-    //Προσθετουμε τους δηλωμενους παικτες ως συμμετεχοντες
-    if (uniqueTeammateIds.length > 0) {
+    //Προσθετουμε τους δηλωμενους παικτες ως συμμετεχοντες (registered + guest)
+    if (totalDeclaredTeammates > 0) {
         await prisma.matchRequestParticipant.createMany({
-            data: uniqueTeammateIds.map((userId) => ({matchRequestId: matchRequest.id, userId, team: 1})),
+            data:  [
+                ...uniqueTeammateIds.map((userId) => ({matchRequestId: matchRequest.id, userId, team: 1})),
+                ...cleanGuestNames.map((guestName) => ({ matchRequestId: matchRequest.id, guestName, team: 1})),
+            ],
         });
 
         for (const teammateId of uniqueTeammateIds) {
