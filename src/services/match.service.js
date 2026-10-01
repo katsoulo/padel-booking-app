@@ -282,6 +282,13 @@ async function joinMatchRequest(matchRequestId, userId, team) {
         throw error;
     }
 
+    //ο δημιουργός δεν μπορεί να μπει σαν participant στο δικό του αίτημα
+    if (userId === matchRequest.creatorId) {
+        const error = new Error('Είσαι ήδη μέσα σε αυτό το ματς ως δημιουργός');
+        error.status = 409;
+        throw error;
+    }
+
     const alreadyJoined = matchRequest.participants.some((p) => p.userId === userId);
     if (alreadyJoined) {
         const error = new Error('Εχεις ήδη μπει σε αυτό το ματς');
@@ -508,6 +515,67 @@ async function removePlayerFromMatchRequest(matchRequestId, ownerId, userId) {
 }
 
 
+//Ο owner "αφαιρει" μια ανωνυμη (υπολογισμενη) θεση - αυξανει το playersNeeded κατα 1,
+//μετατρεποντας μια ηδη-γεματη ανωνυμη θεση σε πραγματικη ανοιχτη/joinable θεση
+async function removeAnonymousSlot(matchRequestId, ownerId) {
+    const matchRequest = await prisma.matchRequest.findUnique({
+        where: { id: matchRequestId },
+        include: { participants: true, court: true },
+    });
+
+    if (!matchRequest) {
+        const error = new Error('Το αίτημα δεν βρέθηκε');
+        error.status = 404;
+        throw error;
+    }
+
+    if (matchRequest.court.ownerId !== ownerId) {
+        const error = new Error('Δεν έχεις δικαίωμα σε αυτό το αίτημα');
+        error.status = 403;
+        throw error;
+    }
+
+    if (matchRequest.status !== 'OPEN') {
+        const error = new Error('Αυτό το αίτημα δεν δέχεται πλέον αλλαγές');
+        error.status = 409;
+        throw error;
+    }
+
+    const requiredTeamSize = getRequiredTeamSize(matchRequest.court.type);
+    const fixedCapacity = requiredTeamSize !== null ? requiredTeamSize * 2 : null;
+
+    if (fixedCapacity === null) {
+        const error = new Error('Αυτό το γήπεδο δεν έχει σταθερή χωρητικότητα για ανώνυμες θέσεις');
+        error.status = 400;
+        throw error;
+    }
+
+    const totalSpots = matchRequest.playersNeeded + 1;
+    const filled = matchRequest.participants.length + 1;
+    const spotsLeft = totalSpots - filled;
+    const anonymousCount = Math.max(fixedCapacity - filled - spotsLeft, 0);
+
+    if (anonymousCount <= 0) {
+        const error = new Error('Δεν υπάρχει ανώνυμη θέση προς αφαίρεση');
+        error.status = 400;
+        throw error;
+    }
+
+    const updated = await prisma.matchRequest.update({
+        where: { id: matchRequestId },
+        data: { playersNeeded: matchRequest.playersNeeded + 1 },
+        include: {
+            court: true,
+            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true } },
+            participants: {
+                include: { user: { select: { id: true, fullName: true, rating: true, avatarUrl: true } } },
+            },
+        },
+    });
+
+    return updated;
+}
+
 //Επιστρεφει στις κρατησεις μου τα ανοιχτα ματς στα οποια ο χρηστης συμμετεχει
 async function getMyJoinedMatchRequests(userId) {
     const requests = await prisma.matchRequest.findMany({
@@ -647,6 +715,6 @@ async function findSimilarOpenMatchRequest({courtId, requestedTime, playersNeede
 
 
  //createMatchRequest
-export { createMatch, createMatchRequest, suggestPlayers, getOpenMatchRequests, joinMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest,getMyJoinedMatchRequests, leaveMatchRequest, findSimilarOpenMatchRequest};
+export { createMatch, createMatchRequest, suggestPlayers, getOpenMatchRequests, joinMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest,removeAnonymousSlot, getMyJoinedMatchRequests, leaveMatchRequest, findSimilarOpenMatchRequest};
     
 

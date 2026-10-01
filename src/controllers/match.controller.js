@@ -1,5 +1,5 @@
 import { request } from 'express';
-import { createMatch, createMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest, getOpenMatchRequests, joinMatchRequest, suggestPlayers, getMyJoinedMatchRequests, leaveMatchRequest, findSimilarOpenMatchRequest } from '../services/match.service.js';
+import { createMatch, createMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest, removeAnonymousSlot, getOpenMatchRequests, joinMatchRequest, suggestPlayers, getMyJoinedMatchRequests, leaveMatchRequest, findSimilarOpenMatchRequest } from '../services/match.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /matches/register,καταγράφει νεο ματς και ενημερώνει ratings
@@ -114,6 +114,19 @@ async function removePlayerFromMatchRequestHandler(req, res) {
     }
 }
 
+//Χειριζεται PATCH /matches/open/:id/remove-anonymous-slot - ο OWNER αφαιρει μια ανωνυμη θεση
+async function removeAnonymousSlotHandler(req, res) {
+    try {
+        const matchRequestId = parseInt(req.params.id);
+        const ownerId = req.user.userId;
+
+        const updated = await removeAnonymousSlot(matchRequestId, ownerId);
+        res.status(200).json(updated);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά την αφαίρεση ανώνυμης θέσης');
+    }
+}
+
 //Χειρiζεται POST/matches/open/:id/leave ο παικτης αποχωρει απο ματς στο οποιο ειχε μπει
 async function leaveMatchRequestHandler(req, res) {
     try {
@@ -168,4 +181,4 @@ async function suggestSimilarOpenMatchesHandler(req, res) {
 }
 
 
-export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, listMyJoinedMatchRequestsHandler,suggestPlayersHandler, leaveMatchRequestHandler, suggestSimilarOpenMatchesHandler };
+export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, removeAnonymousSlotHandler, listMyJoinedMatchRequestsHandler,suggestPlayersHandler, leaveMatchRequestHandler, suggestSimilarOpenMatchesHandler };
