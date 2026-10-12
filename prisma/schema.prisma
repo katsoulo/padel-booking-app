@@ -143,6 +143,7 @@ enum NotificationType {
   ATTENDANCE_CONFIRMED      //ο παικτης επιβεβαίωσε πως θα έρθει
   ATTENDANCE_DECLINED       //ο παίκτης δλωσε πως Δεν θα ερθει
   GENERAL             // fallback για ό,τι άλλο
+  BOOKING_RESCHEDULED       // άλλαξε η ώρα της κράτησης
 }
 
 model Notification {

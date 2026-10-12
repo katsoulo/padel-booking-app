@@ -489,7 +489,9 @@ async function requestAttendanceConfirmation(bookingId, ownerId) {
     const userIds = new Set();
     if (booking.playerId) userIds.add(booking.playerId);
     if (booking.matchRequest) {
-        for (const p of booking.matchRequest.participants) userIds.add(p.userId);
+        for (const p of booking.matchRequest.participants) {
+            if (p.userId) userIds.add(p.userId);
+        }
     }
 
     if (userIds.size === 0) {
@@ -560,4 +562,123 @@ async function respondToConfirmation(bookingId, userId, status) {
     return updated;
 }
 
-export { createBooking, createBookingByOwner, getAllBookings, getBookingByOwner, getRecentBookingsForOwner,cancelBooking, cancelBookingAsPlayer,sendUpcomingReminders, deleteBooking, deleteBookingAsPlayer, requestAttendanceConfirmation, respondToConfirmation };
+//Ο owner αλλάζει την ώρα μιας κράτησης σε γήπεδό του
+async function rescheduleBooking(bookingId, ownerId, startTime, endTime) {
+    const start = new Date(startTime);
+    const end = new Date(endTime);
+
+    if (isNaN(start) || isNaN(end) || end <= start) {
+        const error = new Error('Μη έγκυρη ώρα έναρξης ή λήξης');
+        error.status = 400;
+        throw error;
+    }
+
+    const booking = await prisma.booking.findUnique({
+        where: { id: bookingId },
+        include: {
+            court: true,
+            matchRequest: { include: { participants: true } },
+        },
+    });
+
+    if (!booking) {
+        const error = new Error('Η κράτηση δεν βρέθηκε!');
+        error.status = 404;
+        throw error;
+    }
+    if (booking.court.ownerId !== ownerId) {
+        const error = new Error('Δεν έχεις δικαίωμα σε αυτή την κράτηση!');
+        error.status = 403;
+        throw error;
+    }
+    if (booking.status !== 'CONFIRMED') {
+        const error = new Error('Μπορείς να αλλάξεις ώρα μόνο σε ενεργή κράτηση');
+        error.status = 400;
+        throw error;
+    }
+    if (booking.endTime < new Date()) {
+        const error = new Error('Δεν μπορείς να αλλάξεις ώρα σε κράτηση που έχει ήδη γίνει');
+        error.status = 400;
+        throw error;
+    }
+    if (start < new Date()) {
+        const error = new Error('Δεν μπορείς να βάλεις ώρα που έχει ήδη περάσει');
+        error.status = 400;
+        throw error;
+    }
+
+    //Ίδιος έλεγχος ωραρίου με τη δημιουργία κράτησης
+    const OPEN_HOUR = 9;
+    const LAST_BOOKING_HOUR = 22;
+    const startHour = start.getHours();
+    const startMinute = start.getMinutes();
+    if (startHour < OPEN_HOUR || startHour > LAST_BOOKING_HOUR || (startHour === LAST_BOOKING_HOUR && startMinute > 0)) {
+        const error = new Error('Οι κρατήσεις ξεκινούν από τις 09:00 και η τελευταία κράτηση γίνεται στις 22:00');
+        error.status = 400;
+        throw error;
+    }
+
+    //Έλεγχος σύγκρουσης, ΕΞΑΙΡΩΝΤΑΣ την ίδια την κράτηση (αλλιώς θα συγκρουόταν με τον εαυτό της)
+    const conflictingBooking = await prisma.booking.findFirst({
+        where: {
+            id: { not: bookingId },
+            courtId: booking.courtId,
+            status: 'CONFIRMED',
+            startTime: { lt: end },
+            endTime: { gt: start },
+        },
+    });
+    if (conflictingBooking) {
+        const error = new Error('Το γήπεδο δεν είναι διαθέσιμο για αυτό το χρονικό διάστημα.');
+        error.status = 409;
+        throw error;
+    }
+
+    const durationMinutes = Math.round((end.getTime() - start.getTime()) / 60000);
+
+    const updated = await prisma.$transaction(async (tx) => {
+        const b = await tx.booking.update({
+            where: { id: bookingId },
+            data: {
+                startTime: start,
+                endTime: end,
+                //Μηδενίζουμε τις υπενθυμίσεις ώστε να ξαναστείλουν για τη νέα ώρα
+                reminder24hSent: false,
+                reminder4hSent: false,
+            },
+        });
+
+        //Οι επιβεβαιώσεις παρουσίας αφορούσαν την παλιά ώρα, άρα διαγράφονται
+        await tx.bookingConfirmation.deleteMany({ where: { bookingId } });
+
+        //Συγχρονίζουμε και το ανοιχτό αίτημα, αλλιώς θα δείχνει την παλιά ώρα στις Ανοιχτές Θέσεις
+        if (booking.matchRequest) {
+            await tx.matchRequest.update({
+                where: { id: booking.matchRequest.id },
+                data: { requestedTime: start, durationMinutes },
+            });
+        }
+        return b;
+    });
+
+    //Ειδοποιούμε όλους τους registered παίκτες (guests δεν έχουν λογαριασμό)
+    const userIds = new Set();
+    if (booking.playerId) userIds.add(booking.playerId);
+    if (booking.matchRequest) {
+        for (const p of booking.matchRequest.participants) {
+            if (p.userId) userIds.add(p.userId);
+        }
+    }
+    const message = `Άλλαξε η ώρα της κράτησης στο "${booking.court.name}". Νέα ώρα: ${start.toLocaleString('el-GR', { hour12: false })}.`;
+    for (const userId of userIds) {
+        await createNotification(userId, message, booking.id, 'BOOKING_RESCHEDULED');
+    }
+    //μη στέλνονται ειδοποιήσεις όταν η ώρα δεν άλλαξε
+    if (booking.startTime.getTime() === start.getTime() && booking.endTime.getTime() === end.getTime()) {
+    return booking;
+}
+
+    return updated;
+}
+
+export { createBooking, createBookingByOwner, getAllBookings, getBookingByOwner, getRecentBookingsForOwner,cancelBooking, cancelBookingAsPlayer,sendUpcomingReminders, deleteBooking, deleteBookingAsPlayer, requestAttendanceConfirmation, respondToConfirmation, rescheduleBooking };

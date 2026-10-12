@@ -1,4 +1,4 @@
-import { createBooking, createBookingByOwner, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer, getRecentBookingsForOwner, deleteBooking, deleteBookingAsPlayer, requestAttendanceConfirmation, respondToConfirmation } from '../services/booking.service.js';
+import { createBooking, createBookingByOwner, getAllBookings, getBookingByOwner, cancelBooking, cancelBookingAsPlayer, getRecentBookingsForOwner, deleteBooking, deleteBookingAsPlayer, requestAttendanceConfirmation, respondToConfirmation, rescheduleBooking } from '../services/booking.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /bookings/register..Δημιουργια νεας κρατησης
@@ -156,5 +156,23 @@ async function respondConfirmationHandler(req, res) {
     }
 }
 
+//Χειρίζεται PATCH /bookings/:id/reschedule: ο owner αλλάζει την ώρα μιας κράτησης
+async function rescheduleBookingHandler(req, res) {
+    try {
+        const bookingId = parseInt(req.params.id);
+        const ownerId = req.user.userId;
+        const { startTime, endTime } = req.body;
 
-export { registerBooking, registerBookingByOwner, listBookings, listMyCourtBookings, listRecentBookingsForOwner, cancelBookingHandler, cancelMyBookingHandler, deleteBookingHandler,deleteMyBookingHandler,requestConfirmationHandler, respondConfirmationHandler };
+        if (!startTime || !endTime) {
+            return res.status(400).json({ message: 'Λείπουν υποχρεωτικά πεδία' });
+        }
+
+        const result = await rescheduleBooking(bookingId, ownerId, startTime, endTime);
+        res.status(200).json(result);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά την αλλαγή ώρας');
+    }
+}
+
+
+export { registerBooking, registerBookingByOwner, listBookings, listMyCourtBookings, listRecentBookingsForOwner, cancelBookingHandler, cancelMyBookingHandler, deleteBookingHandler,deleteMyBookingHandler,requestConfirmationHandler, respondConfirmationHandler, rescheduleBookingHandler };

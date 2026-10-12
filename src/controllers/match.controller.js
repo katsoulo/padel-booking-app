@@ -1,5 +1,5 @@
 import { request } from 'express';
-import { createMatch, createMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest, removeAnonymousSlot, getOpenMatchRequests, joinMatchRequest, suggestPlayers, getMyJoinedMatchRequests, leaveMatchRequest, findSimilarOpenMatchRequest } from '../services/match.service.js';
+import { createMatch, createMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest, removeAnonymousSlot, getOpenMatchRequests, joinMatchRequest, suggestPlayers, getMyJoinedMatchRequests, leaveMatchRequest, findSimilarOpenMatchRequest,removeGuestFromMatchRequest } from '../services/match.service.js';
 import { handleControllerError } from '../utils/errorHandler.js';
 
 //Χειριζεται POST /matches/register,καταγράφει νεο ματς και ενημερώνει ratings
@@ -180,5 +180,19 @@ async function suggestSimilarOpenMatchesHandler(req, res) {
     }
 }
 
+//Χειρίζεται DELETE /matches/open/:id/guests/:participantId - ο OWNER αφαιρεί έναν guest
+async function removeGuestHandler(req, res) {
+    try {
+        const matchRequestId = parseInt(req.params.id);
+        const participantId = parseInt(req.params.participantId);
+        const ownerId = req.user.userId;
 
-export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, removeAnonymousSlotHandler, listMyJoinedMatchRequestsHandler,suggestPlayersHandler, leaveMatchRequestHandler, suggestSimilarOpenMatchesHandler };
+        const result = await removeGuestFromMatchRequest(matchRequestId, participantId, ownerId);
+        res.status(200).json(result);
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά την αφαίρεση guest');
+    }
+}
+
+
+export { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler, joinMatchRequestHandler, addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, removeAnonymousSlotHandler, listMyJoinedMatchRequestsHandler,suggestPlayersHandler, leaveMatchRequestHandler, suggestSimilarOpenMatchesHandler, removeGuestHandler };

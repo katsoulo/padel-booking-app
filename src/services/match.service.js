@@ -713,8 +713,39 @@ async function findSimilarOpenMatchRequest({courtId, requestedTime, playersNeede
     
 }
 
+//Ο owner αφαιρεί έναν guest (παίκτη χωρίς λογαριασμό) από αίτημα
+async function removeGuestFromMatchRequest(matchRequestId, participantId, ownerId) {
+    //userId: null = εγγυάται ότι πρόκειται για guest και όχι για registered παίκτη
+    const participant = await prisma.matchRequestParticipant.findFirst({
+        where: { id: participantId, matchRequestId, userId: null },
+        include: { matchRequest: { include: { court: true } } },
+    });
 
- //createMatchRequest
-export { createMatch, createMatchRequest, suggestPlayers, getOpenMatchRequests, joinMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest,removeAnonymousSlot, getMyJoinedMatchRequests, leaveMatchRequest, findSimilarOpenMatchRequest};
+    if (!participant) {
+        const error = new Error('Ο guest δεν βρέθηκε σε αυτό το αίτημα');
+        error.status = 404;
+        throw error;
+    }
+
+    if (participant.matchRequest.court.ownerId !== ownerId) {
+        const error = new Error('Δεν έχεις δικαίωμα σε αυτό το αίτημα');
+        error.status = 403;
+        throw error;
+    }
+
+    await prisma.matchRequestParticipant.delete({ where: { id: participantId } });
+
+    //Αν ήταν γεμάτο, ξανανοίγει αφού αδειάζει θέση
+    if (participant.matchRequest.status === 'FULL') {
+        await prisma.matchRequest.update({
+            where: { id: matchRequestId },
+            data: { status: 'OPEN' },
+        });
+    }
+
+    return { message: 'Ο guest αφαιρέθηκε' };
+}
+
+export { createMatch, createMatchRequest, suggestPlayers, getOpenMatchRequests, joinMatchRequest, addPlayerToMatchRequest, removePlayerFromMatchRequest,removeAnonymousSlot, getMyJoinedMatchRequests, leaveMatchRequest, findSimilarOpenMatchRequest, removeGuestFromMatchRequest};
     
 

@@ -1,5 +1,5 @@
 import express from 'express';
-import { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler,addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, removeAnonymousSlotHandler, joinMatchRequestHandler, suggestPlayersHandler, listMyJoinedMatchRequestsHandler, leaveMatchRequestHandler, suggestSimilarOpenMatchesHandler } from '../controllers/match.controller.js';
+import { registerMatch, createMatchRequestHandler, listOpenMatchRequestsHandler,addPlayerToMatchRequestHandler, removePlayerFromMatchRequestHandler, removeAnonymousSlotHandler, joinMatchRequestHandler, suggestPlayersHandler, listMyJoinedMatchRequestsHandler, leaveMatchRequestHandler, suggestSimilarOpenMatchesHandler, removeGuestHandler } from '../controllers/match.controller.js';
 import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 
 const router = express.Router();
@@ -17,5 +17,6 @@ router.delete('/open/:id/players/:userId', requireAuth, requireRole('OWNER'), re
 router.patch('/open/:id/remove-anonymous-slot', requireAuth, requireRole('OWNER'), removeAnonymousSlotHandler);
 router.get('/my-joined', requireAuth, listMyJoinedMatchRequestsHandler);
 router.post('/open/:id/leave', requireAuth, leaveMatchRequestHandler);
+router.delete('/open/:id/guests/:participantId', requireAuth, requireRole('OWNER'), removeGuestHandler);
 
 export default router;
