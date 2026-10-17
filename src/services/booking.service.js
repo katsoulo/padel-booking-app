@@ -241,6 +241,7 @@ async function getBookingByOwner(ownerId) {
         },
         include: {
             court: true,
+            match: { select: { id: true } },
             player: {
                 select: { id:true, fullName: true,email: true, phone: true, rating: true,  avatarUrl: true},
             },
@@ -504,7 +505,7 @@ async function requestAttendanceConfirmation(bookingId, ownerId) {
     for (const userId of userIds) {
         const confirmation = await prisma.bookingConfirmation.upsert({
             where: { bookingId_userId: { bookingId: booking.id, userId } },
-            update: { status: 'PENDING', requestedAt: new Date(), respondedAt: null },
+            update: { status: 'PENDING', requestedAt: new Date(), respondedAt: null, ownerAcknowledgedAt: null },
             create: { bookingId: booking.id, userId, status: 'PENDING' },
         });
         const message = `Ο ιδιοκτήτης ζητάει επιβεβαίωση παρουσίας για την κράτηση στο "${booking.court.name}" (${booking.startTime.toLocaleString('el-GR')}).`;
@@ -534,7 +535,7 @@ async function respondToConfirmation(bookingId, userId, status) {
 
     const updated = await prisma.bookingConfirmation.update({
         where: { id: confirmation.id },
-        data: { status, respondedAt: new Date() },
+        data: { status, respondedAt: new Date(), ownerAcknowledgedAt: null },
     });
 
     const booking = await prisma.booking.findUnique({
@@ -618,6 +619,12 @@ async function rescheduleBooking(bookingId, ownerId, startTime, endTime) {
         throw error;
     }
 
+    //Αν η ώρα δεν άλλαξε, δεν κάνουμε τίποτα (ούτε ειδοποιήσεις, ούτε διαγραφή επιβεβαιώσεων)
+    if (booking.startTime.getTime() === start.getTime() && booking.endTime.getTime() === end.getTime()) {
+        return booking;
+    }
+
+    
     //Έλεγχος σύγκρουσης, ΕΞΑΙΡΩΝΤΑΣ την ίδια την κράτηση (αλλιώς θα συγκρουόταν με τον εαυτό της)
     const conflictingBooking = await prisma.booking.findFirst({
         where: {
@@ -673,10 +680,6 @@ async function rescheduleBooking(bookingId, ownerId, startTime, endTime) {
     for (const userId of userIds) {
         await createNotification(userId, message, booking.id, 'BOOKING_RESCHEDULED');
     }
-    //μη στέλνονται ειδοποιήσεις όταν η ώρα δεν άλλαξε
-    if (booking.startTime.getTime() === start.getTime() && booking.endTime.getTime() === end.getTime()) {
-    return booking;
-}
 
     return updated;
 }

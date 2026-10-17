@@ -99,7 +99,8 @@ model BookingConfirmation {
     user                    User?       @relation(fields: [userId], references: [id])
 
     guestName               String?     //για guest παίκτες χωρίς λογαριασμό
-
+    ownerAcknowledgedAt     DateTime?   //πότε πάτησε ο owner "Ενημερώθηκα" για αυτή την απάντηση
+    
     @@unique([bookingId, userId])
 }
 
@@ -158,6 +159,9 @@ model Notification {
     booking                 Booking?    @relation(fields: [bookingId], references:[id])
 
     user                    User        @relation(fields: [userId], references: [id])
+
+    @@index([userId, isRead])
+    @@index([userId, createdAt])
 }
 
 //Ανοιχτο αιτημα για ματς

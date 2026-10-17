@@ -1,5 +1,5 @@
-import prisma from '../prisma';
-import { createNotification } from './notification.service';
+import prisma from '../config/prisma.js';
+import { createNotification } from './notification.service.js';
 
 //Βρισκει ποιοι ειναι οι παικτες μιας κρατησης(απλη κραρτηση η ζητησε ματς)
 async function getBookingAttendees(bookingId) {
@@ -19,7 +19,9 @@ async function getBookingAttendees(bookingId) {
   const userIds = new Set();
   if (booking.playerId) userIds.add(booking.playerId);
   if (booking.matchRequest) {
-    for (const p of booking.matchRequest.participants) userIds.add(p.userId);
+    for (const p of booking.matchRequest.participants) {
+        if (p.userId) userIds.add(p.userId);   // οι guests δεν έχουν userId
+    }
   }
   return {booking, userIds: [...userIds]};
 }
@@ -42,23 +44,25 @@ async function requestAttendanceConfirmation(bookingId, ownerId) {
 
     const result =  [];
     for (const userId of userIds) {
-        const notification = await prisma.bookingConfirmationNotification.upsert({
+        const confirmation = await prisma.bookingConfirmation.upsert({
             where: { bookingId_userId: { bookingId: booking.id, userId } },
-            update: { status: 'PENDING', requestedAt: new Date(), respondedAt: null },
-            create: { bookingId: booking.id, userId, status: 'PENDING'},
+            update: { status: 'PENDING', requestedAt: new Date(), respondedAt: null, ownerAcknowledgedAt: null },
+            create: { bookingId: booking.id, userId, status: 'PENDING' },
         });
         await createNotification(
             userId,
-            `Ο ιδιοκτήτης του γηπέδου ζητά επιβεβαίωση παρουσίας για την κρατηση στο γήπεδο ${court.name} στις ${booking.startTime.toLocaleString()}`,
+            `Ο ιδιοκτήτης του γηπέδου ζητά επιβεβαίωση παρουσίας για την κράτηση στο γήπεδο ${court.name} στις ${booking.startTime.toLocaleString('el-GR', { timeZone: 'Europe/Athens', hour12: false })}`,
             booking.id,
-            'ATTENDANCE_CONFIRMATION_REQUEST'
+            'ATTENDANCE_CONFIRM_REQUEST'
         );
-        result.push(notification);
+        result.push(confirmation);
     }
     return result;
 }
 
 //Ο παικτης απανταει(CONFIRMED / DECLINED) στην αιτηση επιβεβαιωσης παρουσιας
+// TODO: δεν χρησιμοποιείται (το route το εξυπηρετεί το booking.service.js).
+// Έχει λάθος όνομα στο μήνυμα (booking.player αντί για τον χρήστη που απάντησε).
 async function respondToConfirmation(bookingId, userId, status) {
     if (!['CONFIRMED', 'DECLINED'].includes(status)) {
         const err = new Error('Μη έγκυρη απάντηση');
@@ -77,7 +81,7 @@ async function respondToConfirmation(bookingId, userId, status) {
 
     const updated = await prisma.bookingConfirmation.update({
         where: {id: confirmation.id},
-        data: { status, respondedAt: new Date() },
+        data: { status, respondedAt: new Date(), ownerAcknowledgedAt: null },
     });
 
     //Ενημερωση owner για την απαντηση του παικτη
@@ -99,4 +103,79 @@ async function respondToConfirmation(bookingId, userId, status) {
     return updated;
 }
 
-export { getBookingAttendees, requestAttendanceConfirmation, respondToConfirmation};
+//Ο owner ορίζει χειροκίνητα την παρουσία ενός παίκτη (π.χ. μετά από τηλεφώνημα)
+async function setConfirmationByOwner(bookingId, userId, ownerId, status) {
+    if (!['CONFIRMED', 'DECLINED'].includes(status)) {
+        const err = new Error('Μη έγκυρη απάντηση');
+        err.status = 400;
+        throw err;
+    }
+
+    bookingId = Number(bookingId);
+    userId = Number(userId);
+
+    const booking = await prisma.booking.findUnique({
+        where: { id: bookingId },
+        include: { court: true },
+    });
+    if (!booking) {
+        const err = new Error('Δεν βρέθηκε κράτηση');
+        err.status = 404;
+        throw err;
+    }
+    if (booking.court.ownerId !== ownerId) {
+        const err = new Error('Δεν έχεις δικαίωμα σε αυτή την κράτηση!!!');
+        err.status = 403;
+        throw err;
+    }
+
+    const confirmation = await prisma.bookingConfirmation.findUnique({
+        where: { bookingId_userId: { bookingId, userId } },
+    });
+    if (!confirmation) {
+        const err = new Error('Δεν βρέθηκε αίτημα επιβεβαίωσης για αυτόν τον παίκτη');
+        err.status = 404;
+        throw err;
+    }
+
+    const updated = await prisma.bookingConfirmation.update({
+        where: { id: confirmation.id },
+        data: {
+            status,
+            respondedAt: new Date(),
+            ownerAcknowledgedAt: status === 'DECLINED' ? new Date() : null,
+        },
+    });
+
+    //Ο παίκτης δεν χρειάζεται πια το αίτημα παρουσίας, το μαρκάρουμε διαβασμένο
+    await prisma.notification.updateMany({
+        where: { userId, bookingId, type: 'ATTENDANCE_CONFIRM_REQUEST', isRead: false },
+        data: { isRead: true },
+    });
+
+    return updated;
+}
+
+//Ο owner πατάει "Ενημερώθηκα" στις απουσίες: κρατάμε ότι τις είδε (μόνο για κρατήσεις στα γήπεδά του)
+async function acknowledgeDeclines(ids, ownerId) {
+    if (!Array.isArray(ids) || ids.length === 0) {
+        const err = new Error('Λείπουν τα ids');
+        err.status = 400;
+        throw err;
+    }
+
+    const cleanIds = ids.map(Number).filter(Number.isInteger);
+
+    const result = await prisma.bookingConfirmation.updateMany({
+        where: {
+            id: { in: cleanIds },
+            status: 'DECLINED',
+            booking: { court: { ownerId } },   // ασφάλεια: μόνο στα γήπεδά του
+        },
+        data: { ownerAcknowledgedAt: new Date() },
+    });
+
+    return { updated: result.count };
+}
+
+export { getBookingAttendees, requestAttendanceConfirmation, respondToConfirmation, setConfirmationByOwner, acknowledgeDeclines };

@@ -11,6 +11,7 @@ import cors from 'cors';
 import cron from 'node-cron';
 import path from 'path';
 import { sendUpcomingReminders } from './src/services/booking.service.js';
+import confirmationRoutes from './src/routes/confirmation.routes.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -51,15 +52,13 @@ app.get('/ping', (req, res) => {
   res.send('pong');
 });
 
-//Σερβίρει στατικά τα uploaded αρχεία (avatars κτλ)
-app.use(express.json());
-
 
 //καθορισμός των paths για τους χρήστες, την αυθεντικοποίηση, τα γήπεδα και τις κρατήσεις
 app.use('/users', userRoutes);
 app.use('/auth', authRoutes);
 app.use('/courts', courtRoutes);
 app.use('/bookings', bookingRoutes);
+app.use('/bookings', confirmationRoutes);
 app.use('/matches', matchRoutes);
 app.use('/notifications', notificationRoutes);
 app.use('/leagues', leagueRoutes);

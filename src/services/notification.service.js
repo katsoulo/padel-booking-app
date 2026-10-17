@@ -13,28 +13,82 @@ async function createNotification(userId, message, bookingId = null, type = 'GEN
     return notification;
 } 
 
-//Επιστροφη ειδοποιήσεων ενος χρήστη,πρώτα οι καινούργιες
-async function getNotificationsByUser(userId) {
-    const notifications = await prisma.notification.findMany({
-        where: {userId},
-        include: {
-            booking: {
-                include: {
-                    court: true,
-                    matchRequest: {
-                        include: {
-                            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true}},
-                            participants: {
-                                include: { user: { select: { id: true, fullName: true, rating: true, avatarUrl: true}}},
-                            },
-                        },
-                    },
+//Μόνο τα πεδία που χρειάζεται το frontend (αντί για include που έφερνε τα πάντα)
+const bookingSelect = {
+    id: true,
+    startTime: true,
+    endTime: true,
+    status: true,
+    playerId: true,
+    guestName: true,
+    guestPhone: true,
+    court: { select: { id: true, name: true, type: true } },
+    matchRequest: {
+        select: {
+            id: true,
+            requestedTime: true,
+            playersNeeded: true,
+            isFriendlyMatchRequest: true,
+            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true } },
+            participants: {
+                select: {
+                    team: true,
+                    guestName: true,
+                    user: { select: { id: true, fullName: true, rating: true, avatarUrl: true } },
                 },
             },
         },
-        orderBy: { createdAt: 'desc'},
-    });
-    return notifications;
+    },
+}
+
+//Λίστα ειδοποιήσεων, τις πιο πρόσφατες πρώτα, με όριο (default 30)
+async function getNotificationsByUser(userId, limit = 30) {
+    return prisma.notification.findMany({
+        where: { userId },
+        select: {
+            id: true,
+            message: true,
+            isRead: true,
+            type: true,
+            createdAt: true,
+            booking: { select: bookingSelect },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+    })
+}
+
+//Συνολικός αριθμός αδιάβαστων (για το badge στην καμπάνα)
+async function countUnreadNotifications(userId) {
+    return prisma.notification.count({ where: { userId, isRead: false } })
+}
+
+//Ειδοποιήσεις για popup (υπενθύμιση, αλλαγή ώρας, επιβεβαίωση παρουσίας)
+//Πάντα οι αδιάβαστες, ανεξάρτητα από το πόσες παλιές ειδοποιήσεις υπάρχουν
+async function getPopupNotifications(userId) {
+    return prisma.notification.findMany({
+        where: {
+            userId,
+            isRead: false,
+            OR: [
+                { type: 'ATTENDANCE_CONFIRM_REQUEST', bookingId: { not: null } },
+                {
+                    type: { in: ['BOOKING_REMINDER', 'BOOKING_RESCHEDULED'] },
+                    booking: { startTime: { gt: new Date() } },   //μόνο ματς που δεν έχουν γίνει
+                },
+            ],
+        },
+        select: {
+            id: true,
+            message: true,
+            isRead: true,
+            type: true,
+            createdAt: true,
+            booking: { select: bookingSelect },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+    })
 }
 
 //Μαρκαρει μια ειδοποιηση ως διαβασμενη με ελεγχο οτι ανηκει στονχρηστη
@@ -62,4 +116,16 @@ async function markAllNotificationsAsRead(userId) {
     
 }
 
-export { createNotification, getNotificationsByUser, markNotificationAsRead, markAllNotificationsAsRead };
+//Διαγράφει επιλεγμένες ειδοποιήσεις. Το userId στο where εξασφαλίζει ότι σβήνει μόνο δικές του
+async function deleteNotifications(userId, ids) {
+    return prisma.notification.deleteMany({
+        where: { userId, id: { in: ids.map(Number) } },
+    });
+}
+
+//Διαγράφει όλες τις ειδοποιήσεις του χρήστη
+async function deleteAllNotifications(userId) {
+    return prisma.notification.deleteMany({ where: { userId } });
+}
+
+export { createNotification, getNotificationsByUser, countUnreadNotifications, getPopupNotifications, markNotificationAsRead, markAllNotificationsAsRead, deleteNotifications, deleteAllNotifications };

@@ -1,14 +1,30 @@
-import { getNotificationsByUser, markNotificationAsRead, markAllNotificationsAsRead } from "../services/notification.service.js";
+import { getNotificationsByUser, countUnreadNotifications, getPopupNotifications, markNotificationAsRead, markAllNotificationsAsRead, deleteNotifications, deleteAllNotifications } from "../services/notification.service.js";
 import { handleControllerError } from '../utils/errorHandler.js';
 
-//Xειριζεται GET/notifications επιστρέφει ειδοποιήσεις συνδεμένου χρήστη
+//GET /notifications?limit=30 (default 30, max 100) - χρησιμοποιείται από τη σελίδα ειδοποιήσεων
 async function listMyNotifications(req, res) {
     try {
         const userId = req.user.userId;
-        const notification = await getNotificationsByUser(userId);
-        res.status(200).json(notification);
+        const limit = Math.min(Math.max(Number(req.query.limit) || 30, 1), 100);
+        const notifications = await getNotificationsByUser(userId, limit);
+        res.status(200).json(notifications);
     } catch (err) {
         handleControllerError(err, res, 'Σφαλμα κατα την ενημερωση ειδοποιησεων');
+    }
+}
+
+//GET /notifications/summary - όλα όσα χρειάζεται το dashboard με ένα request
+async function summary(req, res) {
+    try {
+        const userId = req.user.userId;
+        const [recent, unreadCount, popups] = await Promise.all([
+            getNotificationsByUser(userId, 5),      //οι 5 τελευταίες για το dropdown
+            countUnreadNotifications(userId),       //αριθμός για το badge
+            getPopupNotifications(userId),          //για τα popups
+        ]);
+        res.status(200).json({ recent, unreadCount, popups });
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά την ανάκτηση ειδοποιήσεων');
     }
 }
 
@@ -36,4 +52,30 @@ async function  markAllAsRead(req, res) {
     
 }
 
-export { listMyNotifications, markAsRead, markAllAsRead };
+//Χειρίζεται POST /notifications/delete - διαγραφή επιλεγμένων ({ ids: [1,2,3] })
+async function deleteSelected(req, res) {
+    try {
+        const userId = req.user.userId;
+        const { ids } = req.body;
+        if (!Array.isArray(ids) || ids.length === 0) {
+            return res.status(400).json({ message: 'Δεν επιλέχθηκαν ειδοποιήσεις' });
+        }
+        const result = await deleteNotifications(userId, ids);
+        res.status(200).json({ deleted: result.count });
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά τη διαγραφή ειδοποιήσεων');
+    }
+}
+
+//Χειρίζεται DELETE /notifications/all - διαγραφή όλων
+async function deleteAll(req, res) {
+    try {
+        const userId = req.user.userId;
+        const result = await deleteAllNotifications(userId);
+        res.status(200).json({ deleted: result.count });
+    } catch (err) {
+        handleControllerError(err, res, 'Σφάλμα κατά τη διαγραφή ειδοποιήσεων');
+    }
+}
+
+export { listMyNotifications, summary, markAsRead, markAllAsRead, deleteSelected, deleteAll };
