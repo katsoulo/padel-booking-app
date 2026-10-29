@@ -60,9 +60,15 @@ async function joinMatchRequestHandler(req, res) {
     try {
         const matchRequestId = parseInt(req.params.id);
         const userId = req.user.userId;
-        const { team } = req.body; 
+        const { team, teammateIds, teammateGuestNames } = req.body;
 
-        const updated = await joinMatchRequest(matchRequestId, userId, team);
+        const ids = Array.isArray(teammateIds) ? teammateIds.map(Number) : [];
+        if (ids.some((n) => !Number.isInteger(n))) {
+            return res.status(400).json({ message: 'Μη έγκυρος συμπαίκτης' });
+        }
+        const guests = Array.isArray(teammateGuestNames) ? teammateGuestNames : [];
+
+        const updated = await joinMatchRequest(matchRequestId, userId, team, ids, guests);
         res.status(200).json(updated);
     } catch (err) {
         handleControllerError(err, res, 'Σφάλμα κατα την συμμετοχή στο ματσ');
@@ -157,22 +163,24 @@ async function suggestPlayersHandler(req, res) {
     }
 }
 
+
 //Χειριζεται GET /matches/open/suggestions βρισκει παρομοια ανοιχτα αιτηματα
 //πριν ο χρηστης δημιουργησει το δικο του, ωστε να μπει σε υπαρχον ματς αν ταιριαζει
 async function suggestSimilarOpenMatchesHandler(req, res) {
     try {
         const userId = req.user.userId;
-        const { courtId, requestedTime, playersNeeded} = req.query;
+        const { courtId, requestedTime, teammateCount, isFriendly } = req.query;
 
-        if (!courtId || !requestedTime || !playersNeeded) {
-            return res.status(400).json({ message: 'Λείπουν courtId, requestedTime ή playersNeeded'});
+        if (!courtId || !requestedTime) {
+            return res.status(400).json({ message: 'Λείπουν courtId ή requestedTime' });
         }
 
         const suggestions = await findSimilarOpenMatchRequest({
             courtId: parseInt(courtId),
             requestedTime,
-            playersNeeded: parseInt(playersNeeded),
             exludeUserId: userId,
+            partySize: 1 + (parseInt(teammateCount) || 0),
+            isFriendly: isFriendly === undefined ? undefined : isFriendly === 'true',
         });
         res.status(200).json(suggestions);
     } catch (err) {

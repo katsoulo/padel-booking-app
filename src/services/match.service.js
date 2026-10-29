@@ -18,6 +18,50 @@ function getRequiredTeamSize(courtType) {
     return null // null(Ελευθερο) ελεγχεται αλλου
 }
 
+//Πόσες θέσεις μένουν ελεύθερες σε ένα αίτημα (ο δημιουργός μετράει ως μία θέση)
+function getOpenSpots(matchRequest) {
+    return matchRequest.playersNeeded + 1 - (matchRequest.participants.length + 1);
+}
+
+//Ελέγχει αν χωράει μια παρέα (partySize άτομα) στο αίτημα και σε ποια ομάδα μπαίνει.
+//Ομάδες υπάρχουν μόνο σε ανταγωνιστικό Τένις/Padel. Σε φιλικό ή 5x5 μετράνε μόνο οι ελεύθερες θέσεις.
+//Χρειάζεται matchRequest με participants και court.
+function checkPartyFit(matchRequest, partySize, requestedTeam) {
+    const team = requestedTeam === 1 ? 1 : 2; // default 2 αν δεν σταλεί ή είναι άκυρο
+
+    if (getOpenSpots(matchRequest) < partySize) {
+        return {
+            ok: false,
+            team,
+            message: partySize > 1
+                ? 'Δεν υπάρχουν αρκετές ελεύθερες θέσεις για όλη την παρέα'
+                : 'Δεν υπάρχουν άλλες διαθέσιμες θέσεις',
+        };
+    }
+
+    const requiredTeamSize = getRequiredTeamSize(matchRequest.court.type);
+    if (requiredTeamSize === null || matchRequest.isFriendlyMatchRequest) {
+        return { ok: true, team };
+    }
+
+    const teamCount = team === 1
+        ? 1 + matchRequest.participants.filter((p) => p.team === 1).length // +1 για τον δημιουργό
+        : matchRequest.participants.filter((p) => p.team !== 1).length;
+
+    if (teamCount + partySize > requiredTeamSize) {
+        const teamName = team === 1 ? 'Α' : 'Β';
+        return {
+            ok: false,
+            team,
+            message: partySize > 1
+                ? `Η Ομάδα ${teamName} δεν έχει θέσεις για όλη την παρέα`
+                : `Η Ομάδα ${teamName} είναι ήδη γεμάτη`,
+        };
+    }
+
+    return { ok: true, team };
+}
+
 async function createMatch({ courtId, matchType, bookingId, team1Players, team2Players, team1Score, team2Score }) {
     //Βρίσκουμε το γήπεδο, για να μάθουμε τι σπορ θέλει να παίξει
     const court = await prisma.court.findUnique({
@@ -263,99 +307,143 @@ async function getOpenMatchRequests() {
     
 }
 
-//Ενας παίκτης μπαινει σε ανοιχτο αιτημα(πιανει μια απο τις ελευθερες θεσεις)
-async function joinMatchRequest(matchRequestId, userId, team) {
-    const matchRequest = await prisma.matchRequest.findUnique({
-        where: { id: matchRequestId},
-        include: {participants: true, court: true},
-    });
-
-    if (!matchRequest) {
-        const error = new Error('Το αίτημα δεν βρέθηκε');
-        error.status = 404;
+//Ενας παίκτης (μόνος ή με συμπαίκτες) μπαινει σε ανοιχτο αιτημα
+async function joinMatchRequest(matchRequestId, userId, team, teammateIds = [], teammateGuestNames = []) {
+    //Έλεγχος συμπαικτων
+    const uniqueTeammateIds = [...new Set(teammateIds)];
+    if (uniqueTeammateIds.length !== teammateIds.length) {
+        const error = new Error('Δεν μπορείς να προσθέσεις τον ίδιο παίκτη δύο φορές');
+        error.status = 400;
+        throw error;
+    }
+    if (uniqueTeammateIds.includes(userId)) {
+        const error = new Error('Δεν μπορείς να προσθέσεις τον εαυτό σου ως συμπαίκτη');
+        error.status = 400;
         throw error;
     }
 
-    if(matchRequest.status !== 'OPEN') {
-        const error = new Error('Αυτο το αίτημα δεν δέχεται πλεον παικτες');
-        error.status = 409;
-        throw error;
-    }
+    const cleanGuestNames = teammateGuestNames.map((n) => (n || '').trim()).filter(Boolean);
+    const partySize = 1 + uniqueTeammateIds.length + cleanGuestNames.length;
 
-    //ο δημιουργός δεν μπορεί να μπει σαν participant στο δικό του αίτημα
-    if (userId === matchRequest.creatorId) {
-        const error = new Error('Είσαι ήδη μέσα σε αυτό το ματς ως δημιουργός');
-        error.status = 409;
-        throw error;
-    }
-
-    const alreadyJoined = matchRequest.participants.some((p) => p.userId === userId);
-    if (alreadyJoined) {
-        const error = new Error('Εχεις ήδη μπει σε αυτό το ματς');
-        error.status = 409;
-        throw error;
-    }
-
-    const totalSpots = matchRequest.playersNeeded +1;
-    if (matchRequest.participants.length >= totalSpots) {
-        const error = new Error('Δεν υπάρχουν αλλες διαθεσιμες θέσεις');
-        error.status = 409;
-        throw error;
-    }
-
-    //Καθοριζουμε σε ποια ομαδα μπαινει ο παικτης με ελεγχο χωρητικοτητας ανα ομαδα
-    //οταν το γηπεδο εχει σταθερο μεγεθος ομαδας(TENNIS/PADEL)
-    const requiredTeamSize = getRequiredTeamSize(matchRequest.court.type);
-    let assignedTeam = team === 1 ? 1 : 2; // default 2 αν δεν σταλεί ή είναι άκυρο
-
-    if (requiredTeamSize !== null) {
-        const team1Count = 1 + matchRequest.participants.filter((p) => p.team === 1).length; // +1 για τον δημιουργό
-        const team2Count = matchRequest.participants.filter((p) => p.team !== 1).length;
-
-        if (assignedTeam === 1 && team1Count >= requiredTeamSize) {
-            const error = new Error('Η Ομάδα Α είναι ήδη γεμάτη');
-            error.status = 409;
-            throw error;
-        }
-        if (assignedTeam === 2 && team2Count >= requiredTeamSize) {
-            const error = new Error('Η Ομάδα Β είναι ήδη γεμάτη');
-            error.status = 409;
-            throw error;
-        }
-    }
-
-    await prisma.matchRequestParticipant.create ({
-        data: {matchRequestId, userId, team: assignedTeam},
-    });
-
-    const newParticipantCount = matchRequest.participants.length + 1 + 1; //το newParticipantCount μετράει μόνο participants.length + 1 (τον νέο παίκτη) — χωρίς να προσθέτει τον δημιουργό.Άρα χρειάζεται ένα ακόμα +1 παραπάνω από όσο πραγματικά υπάρχουν θέσεις
-
-    if (newParticipantCount >= totalSpots) {
-        await prisma.matchRequest.update({
-            where: { id: matchRequestId},
-            data: {status: 'FULL'},
+    let teammateUsers = [];
+    if (uniqueTeammateIds.length > 0) {
+        teammateUsers = await prisma.user.findMany({
+            where: { id: { in: uniqueTeammateIds } },
+            select: { id: true, fullName: true },
         });
+        if (teammateUsers.length !== uniqueTeammateIds.length) {
+            const error = new Error('Κάποιος από τους συμπαίκτες δεν βρέθηκε');
+            error.status = 404;
+            throw error;
+        }
     }
-    
+
+    //Όλα γίνονται σε μία συναλλαγή: ή μπαίνουν όλοι ή κανένας
+    const matchRequest = await prisma.$transaction(async (tx) => {
+        //Κλειδώνουμε το αίτημα, ώστε δύο ταυτόχρονα join να μη ξεπεράσουν τις θέσεις
+        await tx.$queryRaw`SELECT id FROM "MatchRequest" WHERE id = ${matchRequestId} FOR UPDATE`;
+
+        const mr = await tx.matchRequest.findUnique({
+            where: { id: matchRequestId },
+            include: { participants: true, court: true },
+        });
+
+        if (!mr) {
+            const error = new Error('Το αίτημα δεν βρέθηκε');
+            error.status = 404;
+            throw error;
+        }
+
+        if (mr.status !== 'OPEN') {
+            const error = new Error('Αυτο το αίτημα δεν δέχεται πλεον παικτες');
+            error.status = 409;
+            throw error;
+        }
+
+        //ο δημιουργός δεν μπορεί να μπει σαν participant στο δικό του αίτημα
+        if (userId === mr.creatorId) {
+            const error = new Error('Είσαι ήδη μέσα σε αυτό το ματς ως δημιουργός');
+            error.status = 409;
+            throw error;
+        }
+
+        if (mr.participants.some((p) => p.userId === userId)) {
+            const error = new Error('Εχεις ήδη μπει σε αυτό το ματς');
+            error.status = 409;
+            throw error;
+        }
+
+        //Οι συμπαίκτες δεν πρέπει να είναι ήδη μέσα στο ματς
+        if (uniqueTeammateIds.includes(mr.creatorId)
+            || mr.participants.some((p) => p.userId && uniqueTeammateIds.includes(p.userId))) {
+            const error = new Error('Κάποιος από τους συμπαίκτες σου είναι ήδη μέσα σε αυτό το ματς');
+            error.status = 409;
+            throw error;
+        }
+
+        //Στο ανταγωνιστικό όλοι πρέπει να έχουν λογαριασμό
+        if (!mr.isFriendlyMatchRequest && cleanGuestNames.length > 0) {
+            const error = new Error('Παίκτες χωρίς λογαριασμό επιτρέπονται μόνο σε φιλικά ματς');
+            error.status = 400;
+            throw error;
+        }
+
+        //Χωράει όλη η παρέα; (θέσεις συνολικά + χωρητικότητα ομάδας)
+        const fit = checkPartyFit(mr, partySize, team);
+        if (!fit.ok) {
+            const error = new Error(fit.message);
+            error.status = 409;
+            throw error;
+        }
+
+        await tx.matchRequestParticipant.createMany({
+            data: [
+                { matchRequestId, userId, team: fit.team },
+                ...uniqueTeammateIds.map((id) => ({ matchRequestId, userId: id, team: fit.team })),
+                ...cleanGuestNames.map((guestName) => ({ matchRequestId, guestName, team: fit.team })),
+            ],
+        });
+
+        //Αν γέμισαν όλες οι θέσεις το αίτημα γίνεται FULL
+        const filledAfter = mr.participants.length + partySize + 1; // +1 για τον δημιουργό
+        if (filledAfter >= mr.playersNeeded + 1) {
+            await tx.matchRequest.update({
+                where: { id: matchRequestId },
+                data: { status: 'FULL' },
+            });
+        }
+
+        return mr;
+    });
+
+    //Ειδοποιήσεις (μετά την επιτυχή συναλλαγή)
     const joiningUser = await prisma.user.findUnique({ where: { id: userId } });
-    const message = `Ο παίκτης ${joiningUser.fullName} μπήκε στο ματς στο "${matchRequest.court.name}" (${matchRequest.requestedTime.toLocaleString('el-GR', { hour12: false })}).`;
+    const timeText = matchRequest.requestedTime.toLocaleString('el-GR', { hour12: false });
+    const partyNames = [...teammateUsers.map((t) => t.fullName), ...cleanGuestNames];
+
+    const message = partyNames.length > 0
+        ? `Ο παίκτης ${joiningUser.fullName} μπήκε στο ματς μαζί με ${partyNames.join(', ')} στο "${matchRequest.court.name}" (${timeText}).`
+        : `Ο παίκτης ${joiningUser.fullName} μπήκε στο ματς στο "${matchRequest.court.name}" (${timeText}).`;
+
     await createNotification(matchRequest.creatorId, message, matchRequest.bookingId, 'PLAYER_JOINED');
     if (matchRequest.court.ownerId !== matchRequest.creatorId) {
         await createNotification(matchRequest.court.ownerId, message, matchRequest.bookingId, 'PLAYER_JOINED');
     }
+    for (const teammate of teammateUsers) {
+        const teammateMessage = `Ο παίκτης ${joiningUser.fullName} σε πρόσθεσε ως συμπαίκτη στο ματς στο "${matchRequest.court.name}" (${timeText}).`;
+        await createNotification(teammate.id, teammateMessage, matchRequest.bookingId, 'PLAYER_JOINED');
+    }
 
-    const updated = await prisma.matchRequest.findUnique({
-        where: {id: matchRequestId},
+    return prisma.matchRequest.findUnique({
+        where: { id: matchRequestId },
         include: {
             court: true,
-            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true}},
+            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true } },
             participants: {
-                include: {user: { select: { id: true, fullName: true, rating: true, avatarUrl: true}}},
+                include: { user: { select: { id: true, fullName: true, rating: true, avatarUrl: true } } },
             },
         },
     });
-    return updated;
-    
 }
 
 //Ο Owner πρσθετει χειροκίνητα εναν παικτη σε ανοικτο ετοιμα
@@ -673,44 +761,42 @@ async function suggestPlayers(targerRating, exludeUserId) {
 }
 
 //Βρίσκει ανοιχτά αιτήματα παρόμοια με αυτό που πάει να φτιάξει ο χρήστης
-//(ίδιος τύπος γηπέδου, κοντινή ώρα, αρκετές ελεύθερες θέσεις) - ωστε να μπορει
-//να μπει σε υπαρχον ματς αντι να δημιουργησει διπλότυπο αίτημα
-async function findSimilarOpenMatchRequest({courtId, requestedTime, playersNeeded, exludeUserId}) {
-    const court = await prisma.court.findUnique({ where: {id: courtId}});
-    if (!court) return []
+//(ίδιος τύπος γηπέδου, κοντινή ώρα, θέση για όλη την παρέα) ώστε να μπορεί
+//να μπει σε υπάρχον ματς αντί να δημιουργήσει διπλότυπο αίτημα
+async function findSimilarOpenMatchRequest({ courtId, requestedTime, exludeUserId, partySize = 1, isFriendly }) {
+    const court = await prisma.court.findUnique({ where: { id: courtId } });
+    if (!court) return [];
 
     const target = new Date(requestedTime);
-    const WINDOW_MS = 90 * 60000; //+- 90 λεπτα απο τη ζητουμενη ωρα
+    const WINDOW_MS = 90 * 60000; // +- 90 λεπτά από τη ζητούμενη ώρα
     const from = new Date(target.getTime() - WINDOW_MS);
     const to = new Date(target.getTime() + WINDOW_MS);
 
     const candidates = await prisma.matchRequest.findMany({
         where: {
             status: 'OPEN',
-            requestedTime: {gte: from, lte: to},
-            court: {type: court.type}, //ιδιο τυπο γηπεδου, οχι ιδιο γηπεδο
-            creatorId: { not: exludeUserId},
+            requestedTime: { gte: from, lte: to },
+            court: { type: court.type },
+            creatorId: { not: exludeUserId },
+            ...(isFriendly !== undefined && { isFriendlyMatchRequest: isFriendly }),
         },
         include: {
             court: true,
-            creator: {select: {id: true, fullName: true, rating: true, avatarUrl: true}},
+            creator: { select: { id: true, fullName: true, rating: true, avatarUrl: true } },
             participants: {
-                include: {user: { select: {id: true, fullName: true, rating: true, avatarUrl: true}}},
+                include: { user: { select: { id: true, fullName: true, rating: true, avatarUrl: true } } },
             },
         },
-        orderBy: { requestedTime: 'asc'},
+        orderBy: { requestedTime: 'asc' },
     });
 
-    //Κραταμε μονο οσα εχουν αρκετες ελευθερες θεσεις για τον αριθμο παικτων που ζηταει ο χρηστης και αποκλειουμε οσα ηδη συμμετεχει (προληπτικος ελεγχος
+    //Κρατάμε μόνο τα ματς όπου χωράει η παρέα σου (εσύ + συμπαίκτες) και δεν συμμετέχεις ήδη
     const filtered = candidates.filter((m) => {
-        const totalSpots = m.playersNeeded + 1;
-        const openSpots = totalSpots - (m.participants.length + 1);
         const alreadyIn = m.participants.some((p) => p.user?.id === exludeUserId);
-        return !alreadyIn && openSpots >= playersNeeded;
+        return !alreadyIn && checkPartyFit(m, partySize, 2).ok;
     });
 
-    return filtered.slice(0, 5); //μεχρι 5 προτασεις
-    
+    return filtered.slice(0, 5);
 }
 
 //Ο owner αφαιρεί έναν guest (παίκτη χωρίς λογαριασμό) από αίτημα
