@@ -108,6 +108,7 @@ async function getLeaderboard() {
         select: {
             id:true,
             fullName: true,
+            avatarUrl: true,
             rating: true,
         },
         orderBy: { rating: 'desc' }, //μεγαλυτερο rating πρωτα

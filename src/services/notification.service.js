@@ -42,7 +42,7 @@ const bookingSelect = {
 }
 
 //Λίστα ειδοποιήσεων, τις πιο πρόσφατες πρώτα, με όριο (default 30)
-async function getNotificationsByUser(userId, limit = 30) {
+async function getNotificationsByUser(userId, limit = 30, skip = 0) {
     return prisma.notification.findMany({
         where: { userId },
         select: {
@@ -55,6 +55,7 @@ async function getNotificationsByUser(userId, limit = 30) {
         },
         orderBy: { createdAt: 'desc' },
         take: limit,
+        skip,
     })
 }
 
@@ -71,10 +72,14 @@ async function getPopupNotifications(userId) {
             userId,
             isRead: false,
             OR: [
-                { type: 'ATTENDANCE_CONFIRM_REQUEST', bookingId: { not: null } },
+                {
+                    type: 'ATTENDANCE_CONFIRM_REQUEST',
+                    bookingId: { not: null },
+                    booking: { startTime: { gt: new Date() }, status: 'CONFIRMED' },   //όχι αιτήματα για ματς που έχουν ήδη ξεκινήσει
+                },
                 {
                     type: { in: ['BOOKING_REMINDER', 'BOOKING_RESCHEDULED'] },
-                    booking: { startTime: { gt: new Date() } },   //μόνο ματς που δεν έχουν γίνει
+                    booking: { startTime: { gt: new Date() }, status: 'CONFIRMED' },   //μόνο ματς που δεν έχουν γίνει
                 },
             ],
         },
@@ -110,7 +115,8 @@ async function markNotificationAsRead(notificationId, userId) {
 //Μαρκαρει ολες τις ειδοποιησεις του χρηστη ως διβασμενες
 async function markAllNotificationsAsRead(userId) {
     return prisma.notification.updateMany({
-        where: {userId, isRead: false},
+        //Τα αιτήματα παρουσίας μένουν αδιάβαστα μέχρι να απαντήσει ο παίκτης (κρατάνε και το popup)
+        where: {userId, isRead: false, type: { not: 'ATTENDANCE_CONFIRM_REQUEST' }},
         data: {isRead: true},
     });
     

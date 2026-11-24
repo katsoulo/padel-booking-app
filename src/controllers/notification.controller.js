@@ -1,12 +1,13 @@
 import { getNotificationsByUser, countUnreadNotifications, getPopupNotifications, markNotificationAsRead, markAllNotificationsAsRead, deleteNotifications, deleteAllNotifications } from "../services/notification.service.js";
 import { handleControllerError } from '../utils/errorHandler.js';
 
-//GET /notifications?limit=30 (default 30, max 100) - χρησιμοποιείται από τη σελίδα ειδοποιήσεων
+//GET /notifications?limit=30&skip=0 (limit: default 30, max 100) - χρησιμοποιείται από τη σελίδα ειδοποιήσεων
 async function listMyNotifications(req, res) {
     try {
         const userId = req.user.userId;
         const limit = Math.min(Math.max(Number(req.query.limit) || 30, 1), 100);
-        const notifications = await getNotificationsByUser(userId, limit);
+        const skip = Math.max(Number(req.query.skip) || 0, 0);
+        const notifications = await getNotificationsByUser(userId, limit, skip);
         res.status(200).json(notifications);
     } catch (err) {
         handleControllerError(err, res, 'Σφαλμα κατα την ενημερωση ειδοποιησεων');
@@ -18,7 +19,7 @@ async function summary(req, res) {
     try {
         const userId = req.user.userId;
         const [recent, unreadCount, popups] = await Promise.all([
-            getNotificationsByUser(userId, 5),      //οι 5 τελευταίες για το dropdown
+            getNotificationsByUser(userId, 30),     //οι 30 τελευταίες: το dropdown τις ομαδοποιεί ανά κράτηση και δείχνει τις 5 πρώτες ομάδες
             countUnreadNotifications(userId),       //αριθμός για το badge
             getPopupNotifications(userId),          //για τα popups
         ]);

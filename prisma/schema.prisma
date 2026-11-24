@@ -55,7 +55,22 @@ model Court {
     owner                   User        @relation(fields: [ownerId], references: [id])
     bookings                Booking[]
     matchRequest            MatchRequest[]
+    blocks                  CourtBlock[]
 
+}
+
+//Περίοδος μη διαθεσιμότητας γηπέδου (π.χ. εργασίες, συντήρηση, διοργάνωση)
+model CourtBlock {
+    id                      Int         @id     @default(autoincrement())
+    startTime               DateTime
+    endTime                 DateTime
+    reason                  String?     //προαιρετικός λόγος, π.χ. "Αλλαγή χλοοτάπητα"
+    createdAt               DateTime    @default(now())
+
+    courtId                 Int
+    court                   Court       @relation(fields: [courtId], references: [id], onDelete: Cascade)
+
+    @@index([courtId, startTime, endTime])
 }
 
 model Booking {
@@ -198,6 +213,7 @@ model MatchRequestParticipant {
     user                    User?            @relation(fields: [userId], references: [id])
 
     guestName               String?         //για guest συμπαικτες χωρις λογαριασμο
+    addedById               Int?            //ποιος παικτης εβαλε αυτον τον guest (userId του δημιουργου/παικτη που τον εφερε)
     @@unique([matchRequestId, userId])
 
 }

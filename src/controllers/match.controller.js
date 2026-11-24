@@ -92,13 +92,13 @@ async function addPlayerToMatchRequestHandler(req, res) {
     try {
         const matchRequestId = parseInt(req.params.id);
         const ownerId = req.user.userId;
-        const { userId, team} = req.body;
+        const { userId, team, teammateIds, teammateGuestNames } = req.body;
 
         if (!userId) {
             return res.status(400).json({message: 'Λείπει το πειδιο userId'});
         }
 
-        const updated = await addPlayerToMatchRequest(matchRequestId, ownerId, userId, team);
+        const updated = await addPlayerToMatchRequest(matchRequestId, ownerId, userId, team, teammateIds, teammateGuestNames);
         res.status(200).json(updated);
     } catch (err) {
         handleControllerError(err, res, 'Σφαλμα κατα την προσθήκη παίκτη');
