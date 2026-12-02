@@ -68,8 +68,3 @@ src/utils/          Elo υπολογισμός, error handler
 
 Στο `index.js` επιτρέπονται το `http://localhost:5173` και το deployed frontend. Αν τρέχεις το frontend αλλού, πρόσθεσε το origin στη λίστα `allowedOrigins`.
 
-## Τι μου έμαθε / επόμενα βήματα
-
-- Σχεδίαση σχεσιακής βάσης με Prisma (14 μοντέλα, σχέσεις και migrations)
-- Αρχιτεκτονική σε layers (routes → controllers → services)
-- Πιθανές βελτιώσεις: αυτοματοποιημένα tests και τεκμηρίωση API (π.χ. OpenAPI)
